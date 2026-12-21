@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#152c26">
+  <meta name="description" content="Kitap Köşesi: okuduğun kitabı, ilerlemeni ve okumak istediklerini takip eden, seviye atlatan kişisel kitap okuma uygulaması.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Kitap Köşesi</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <button class="profile-chip" id="profileBtn" type="button" aria-haspopup="dialog">
+        <span class="avatar" id="avatar" aria-hidden="true"></span>
+        <span class="profile-meta">
+          <span class="profile-name" id="profileName">Okur</span>
+          <span class="level-row">
+            <span class="level-badge" id="levelBadge">Seviye 1</span>
+            <span class="xp-bar" aria-hidden="true"><span class="xp-fill" id="xpFill"></span></span>
+          </span>
+          <span class="xp-text" id="xpText">0 / 250 XP</span>
+        </span>
+      </button>
+      <div class="save-state" id="saveState" role="status" aria-live="polite"></div>
+    </header>
+
+    <main class="viewport" id="viewport">
+      <div class="track" id="track">
+
+        <!-- SOL: Bookshelf -->
+        <section class="view view-shelf" id="view-bookshelf" aria-labelledby="shelfTitle">
+          <div class="view-scroll">
+            <div class="shelf-layout">
+              <aside class="armchair-dock" id="armchairDock" aria-label="Berjer">
+                <div class="dock-wall"></div>
+                <div class="dock-floor"></div>
+                <div class="dock-glow"></div>
+                <div class="dock-rug"></div>
+                <div class="dock-lamp" id="dockLamp"></div>
+                <div class="chair dock-chair" id="dropChair">
+                  <div class="chair-art"></div>
+                  <div class="seat-book" id="dockSeatBook"></div>
+                  <div class="drop-label">Bırak!</div>
+                </div>
+                <p class="dock-hint" id="dockHint"></p>
+              </aside>
+              <div class="shelf-main">
+                <div class="view-head">
+                  <div>
+                    <h2 id="shelfTitle">Kitaplığım</h2>
+                    <p class="sub" id="shelfStats"></p>
+                  </div>
+                  <button class="btn btn-light" id="shelfAddBtn" type="button"></button>
+                </div>
+                <div class="filters" id="shelfFilters" role="group" aria-label="Filtre">
+                  <button type="button" data-filter="all" class="chip is-on" aria-pressed="true">Tümü</button>
+                  <button type="button" data-filter="unread" class="chip" aria-pressed="false">Okunmadı</button>
+                  <button type="button" data-filter="read" class="chip" aria-pressed="false">Okundu</button>
+                </div>
+                <div class="bookcase">
+                  <div class="bookcase-crown"></div>
+                  <div class="shelf-grid" id="shelfGrid"></div>
+                  <div class="bookcase-base"></div>
+                </div>
+                <p class="hint" id="shelfHint"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ORTA: Ana Sayfa -->
+        <section class="view view-home" id="view-home" aria-labelledby="homeTitle">
+          <div class="view-scroll">
+            <h2 class="visually-hidden" id="homeTitle">Ana Sayfa</h2>
+            <div class="home-layout">
+              <div class="room-scene" id="homeScene">
+                <div class="scene-wall"></div>
+                <div class="scene-window"><span class="moon"></span></div>
+                <div class="scene-frame"></div>
+                <div class="scene-bookcase" id="miniBookcase"></div>
+                <div class="scene-floor"></div>
+                <div class="scene-rug"></div>
+                <div class="scene-lamp-glow"></div>
+                <div class="scene-lamp" id="homeLamp"></div>
+                <div class="chair home-chair" id="homeChair">
+                  <div class="chair-art"></div>
+                  <div class="seat-book" id="homeSeatBook"></div>
+                </div>
+                <div class="scene-table" id="homeTable"></div>
+              </div>
+              <div class="reading-card" id="readingCard"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SAĞ: Okumak istediklerim (kitapçı) -->
+        <section class="view view-wish" id="view-wishlist" aria-labelledby="wishTitle">
+          <div class="view-scroll">
+            <div class="storefront">
+              <div class="awning" aria-hidden="true"></div>
+              <div class="store-sign">
+                <h2 id="wishTitle">Kitapçı</h2>
+                <p>Okumak istediğin kitaplar</p>
+              </div>
+            </div>
+            <form class="wish-form" id="wishForm" autocomplete="off">
+              <div class="field">
+                <label for="wishTitleInput">Kitap adı</label>
+                <input id="wishTitleInput" name="title" type="text" placeholder="ör. Kürk Mantolu Madonna" required maxlength="200">
+              </div>
+              <div class="field">
+                <label for="wishAuthorInput">Yazar</label>
+                <input id="wishAuthorInput" name="author" type="text" placeholder="ör. Sabahattin Ali" maxlength="120">
+              </div>
+              <div class="field field-price">
+                <label for="wishPriceInput">Fiyat (₺)</label>
+                <input id="wishPriceInput" name="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="isteğe bağlı">
+              </div>
+              <button class="btn btn-store" type="submit" id="wishSubmit"></button>
+            </form>
+            <div class="store-meta" id="wishStats"></div>
+            <div class="store-shelves" id="wishGrid"></div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Sekmeler">
+      <button type="button" class="tab" data-tab="bookshelf" id="tab-bookshelf">
+        <span class="tab-icon" data-icon="shelf"></span><span class="tab-label">Bookshelf</span><span class="tab-count" id="countShelf"></span>
+      </button>
+      <button type="button" class="tab tab-home" data-tab="home" id="tab-home">
+        <span class="tab-icon" data-icon="chair"></span><span class="tab-label">Ana Sayfa</span>
+      </button>
+      <button type="button" class="tab" data-tab="wishlist" id="tab-wishlist">
+        <span class="tab-icon" data-icon="store"></span><span class="tab-label">Wishlist</span><span class="tab-count" id="countWish"></span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+
+  <script src="js/core.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/bookApi.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/drag.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
