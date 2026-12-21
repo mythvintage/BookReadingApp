@@ -12,7 +12,7 @@ Okuduğun kitabı, ilerlemeni ve okumak istediklerini takip eden; okudukça sevi
 | --- | --- |
 | **Bookshelf** (sol) | Kitaplığındaki kitaplar rafta durur. Her kitabın altındaki etikette **Okundu / Okunmadı** yazar; etikete dokunarak işaretlersin. Yarım kalan kitaplarda ilerleme yüzdesi görünür. Bir kitabı tutup arkadaki **berjere sürüklersen** kitap Ana Sayfa'ya geçer ve "okunuyor" olur; berjerdeki eski kitap ilerlemesiyle birlikte rafa "okunmadı" olarak döner. |
 | **Ana Sayfa** (orta) | Berjerde şu an okunan kitap: orijinal kapağı, adı, yazarı, türü ve arka kapak özeti. **Kaldığın sayfayı** girersin; ilerleme yüzdesi sayfa sayısına göre hesaplanır. Son sayfaya gelince kitap biter, rafa "Okundu" olarak kalkar. |
-| **Wishlist** (sağ) | Henüz kitaplığında olmayan, okumak istediğin kitaplar. Kitap adı ve yazarını yazarsın; kapağı ve bilgileri bulunur, kitap **fiyat etiketiyle** kitapçı rafına konur. **BUY**'a basınca kitap buradan kalkar ve Bookshelf'e taşınır. |
+| **Wishlist** (sağ) | Henüz kitaplığında olmayan, okumak istediğin kitaplar. Kitap adı ve yazarını yazarsın ya da Amazon linkini yapıştırırsın; kapağı ve bilgileri bulunur, kitap **fiyat etiketiyle** kitapçı rafına konur. **BUY**'a basınca kitap buradan kalkar ve Bookshelf'e taşınır. |
 
 Sol üstte profilin, seviyen ve XP çubuğun durur. Profile dokununca adını/rengini/fotoğrafını değiştirebilir, istatistiklerini ve seviye yolunu görebilir, yedek alabilirsin.
 
@@ -48,6 +48,16 @@ XP, kitapların durumundan hesaplanır: okunan sayfayı yanlışlıkla fazla gir
 
 Kitaplar **Open Library** ve **Google Books**'ta aynı anda aranır; listeden doğru baskıyı seçersin. Kapak, tür, sayfa sayısı ve arka kapak özeti oradan gelir. Bulunamayan kitapları **elle** ekleyebilir, kapağını **fotoğraftan yükleyebilir** ya da bir resim bağlantısı verebilirsin. Her kitabın bilgileri "Düzenle"den değiştirilebilir.
 
+### Amazon linkinden ekleme
+
+Kitap adı alanına Amazon'daki kitap sayfasının linkini yapıştırman yeterli (Wishlist formu, **Kitap ekle** ve **Düzenle → İnternetten bul**). Link yapıştırılınca arama kendiliğinden başlar:
+
+- Basılı kitaplarda Amazon'un ürün kodu (linkteki `/dp/9753638027` kısmı) kitabın **ISBN** numarasıdır. Uygulama bu numarayla **o baskıyı** Google Books ve Open Library'de bulur ve kitabı seçtirmeden doğrudan ekler: ad, yazar, sayfa sayısı, tür, özet ve Amazon'daki **kapağın aynısı**. Bildirimdeki **Geri al** ile vazgeçebilirsin.
+- Kindle (e-kitap) linklerinde ISBN olmadığından kitap linkteki ada göre aranır; listenin en üstündeki sonuç Amazon'daki kapakla gelir.
+- Telefondaki Amazon uygulamasının "Paylaş" ile verdiği **kısa linkler** (`amzn.eu/d/…`, `amzn.to/…`) tarayıcıdan açılamaz. Bu durumda linki tarayıcıda açıp adres çubuğundaki uzun adresi yapıştır. Paylaşım metninde kitabın adı da varsa o adla aranır.
+- Amazon sayfasının kendisi okunmaz (tarayıcılar buna izin vermez); her şey linkin içinden ve ISBN'den çıkarılır. Fiyat Amazon'dan alınmaz; Wishlist'te fiyatı kendin yazarsın.
+- Kitap adı alanına doğrudan bir **ISBN** (ör. `978-975-363-802-9`) yazmak da aynı şekilde çalışır.
+
 Google Books, anahtarsız istekleri sık sık sınırlıyor. Türkçe baskılar için daha iyi sonuç istersen Google Cloud'dan ücretsiz bir **Books API anahtarı** alıp **Profil → Gelişmiş** bölümüne yapıştırabilirsin (isteğe bağlı).
 
 ## Çalıştırma
@@ -72,7 +82,7 @@ index.html            sayfa iskeleti (üç sekme, profil, sekme çubuğu)
 css/style.css         görünüm: oda, kitaplık, berjer, kitapçı
 js/core.js            kurallar: kitap taşıma, okuma ilerlemesi, XP/seviye, kayıt doğrulama
 js/store.js           otomatik kayıt, yedek kopya, geri al
-js/bookApi.js         Open Library + Google Books araması
+js/bookApi.js         Open Library + Google Books araması, Amazon linki / ISBN çözme
 js/drag.js            fare ve dokunmatik sürükle-bırak
 js/art.js             berjer, lamba, sehpa çizimleri ve ikonlar (SVG)
 js/app.js             arayüz

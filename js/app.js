@@ -932,16 +932,24 @@
    * Kitap arama ve ekleme
    * ======================================================= */
 
+  function sourceLabel(c) {
+    if (c.fromLink) {
+      if (c.partial) return 'Linkteki baskı · bilgileri sen tamamla';
+      return c.approx ? 'Linkteki baskının kapağı · bilgiler başka baskıdan' : 'Linkteki baskı (ISBN ile bulundu)';
+    }
+    return c.source && c.source.type === 'google' ? 'Google Books' : 'Open Library';
+  }
+
   function candidateRow(c, onPick) {
     const meta = [c.year, c.pageCount ? `${c.pageCount} sayfa` : '', c.genre].filter(Boolean).join(' · ');
     return h('li', {},
-      h('button', { type: 'button', class: 'result', onclick: (e) => onPick(c, e.currentTarget) },
+      h('button', { type: 'button', class: 'result' + (c.fromLink ? ' result-link' : ''), onclick: (e) => onPick(c, e.currentTarget) },
         h('div', { class: 'result-cover' }, coverEl(c)),
         h('div', { class: 'result-info' },
-          h('strong', {}, c.title),
+          h('strong', {}, c.title || 'Adı bilinmiyor'),
           c.author ? h('span', {}, c.author) : null,
           meta ? h('span', { class: 'muted' }, meta) : null,
-          h('span', { class: 'result-src' }, c.source && c.source.type === 'google' ? 'Google Books' : 'Open Library')),
+          h('span', { class: 'result-src' }, sourceLabel(c))),
         h('span', { class: 'result-add' }, icon('plus'))));
   }
 
@@ -949,7 +957,7 @@
   function openSearch(o) {
     const target = o.target;
     let ctrl = null;
-    const titleIn = h('input', { id: 'sTitle', type: 'text', value: o.title || '', placeholder: 'Kitap adı', maxlength: '200', required: true });
+    const titleIn = h('input', { id: 'sTitle', type: 'text', value: o.title || '', placeholder: 'Kitap adı, ISBN ya da Amazon linki', maxlength: '2000', required: true });
     const authorIn = h('input', { id: 'sAuthor', type: 'text', value: o.author || '', placeholder: 'Yazar', maxlength: '120' });
     const priceIn = target === 'wishlist'
       ? h('input', { id: 'sPrice', type: 'number', inputmode: 'decimal', min: '0', step: '0.01', value: o.price != null ? o.price : '', placeholder: '₺' })
@@ -957,23 +965,28 @@
     const results = h('div', { class: 'results', 'aria-live': 'polite' });
 
     const form = h('form', { class: 'search-form', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); run(); } },
-      h('div', { class: 'field' }, h('label', { for: 'sTitle' }, 'Kitap adı'), titleIn),
+      h('div', { class: 'field' }, h('label', { for: 'sTitle' }, 'Kitap adı ya da Amazon linki'), titleIn),
       h('div', { class: 'field' }, h('label', { for: 'sAuthor' }, 'Yazar'), authorIn),
       priceIn ? h('div', { class: 'field field-price' }, h('label', { for: 'sPrice' }, 'Fiyat (₺)'), priceIn) : null,
       h('button', { type: 'submit', class: 'btn btn-primary' }, icon('search'), 'Ara'));
 
-    const manual = () => {
-      const pre = { title: titleIn.value.trim(), author: authorIn.value.trim() };
+    const manual = (from) => {
+      const typed = titleIn.value.trim();
+      const link = BookApi.parseBookLink(typed);
+      // link yapıştırıldıysa kitap adı alanına linkin kendisini değil, linkten çıkan adı koy
+      const pre = Object.assign({ title: link ? (link.title || link.slug) : typed, author: authorIn.value.trim() || (link ? link.author : '') },
+        from && from.title !== undefined ? from : {});
       if (priceIn && priceIn.value !== '') pre.price = Number(priceIn.value);
       m.close();
-      openEdit(null, { target, prefill: pre });
+      openEdit(null, { target, prefill: pre, onSaved: o.onAdded });
     };
+    const manualBtn = () => h('button', { type: 'button', class: 'btn btn-primary', onclick: () => manual() }, icon('edit'), 'Elle ekle');
 
     const m = openModal({
       title: target === 'wishlist' ? 'Rafa kitap koy' : 'Kitaplığa kitap ekle',
       className: 'sheet-search',
       body: h('div', {}, form, results),
-      footer: h('button', { type: 'button', class: 'link-btn', onclick: manual }, 'Aradığın kitap yok mu? Bilgileri elle gir'),
+      footer: h('button', { type: 'button', class: 'link-btn', onclick: () => manual() }, 'Aradığın kitap yok mu? Bilgileri elle gir'),
       focus: o.title ? null : titleIn,
       onClose: () => { if (ctrl) ctrl.abort(); },
     });
@@ -985,41 +998,80 @@
       if (ctrl) ctrl.abort();
       ctrl = new AbortController();
       const my = ctrl;
-      results.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), 'Kitap aranıyor…'));
+      const typedLink = BookApi.parseBookLink(t);
+      const loadingText = typedLink ? (typedLink.url ? 'Amazon linkindeki kitap bulunuyor…' : 'ISBN ile aranıyor…') : 'Kitap aranıyor…';
+      results.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), loadingText));
       try {
-        const { items } = await BookApi.search(t, a, { googleApiKey: S().settings.googleApiKey, signal: my.signal });
+        const res = await BookApi.search(t, a, { googleApiKey: S().settings.googleApiKey, signal: my.signal });
         if (my.signal.aborted) return;
-        if (!items.length) {
-          results.replaceChildren(h('div', { class: 'no-results' },
-            h('p', {}, 'Bu isimle bir kitap bulamadık. Yazımı kontrol edebilir, sadece kitap adıyla arayabilir ya da bilgileri elle girebilirsin.'),
-            h('button', { type: 'button', class: 'btn btn-primary', onclick: manual }, icon('edit'), 'Elle ekle')));
+        const items = res.items;
+        if (res.exact && items.length === 1) {
+          // linkteki/ISBN'deki baskı kesin bulundu: seçtirmeden doğrudan ekle (geri alınabilir)
+          const c = items[0];
+          results.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), `Bulundu: “${c.title}”. Ekleniyor…`));
+          await pick(c, null, { auto: true, via: res.link && res.link.url ? 'Amazon linkinden' : 'ISBN ile' });
           return;
         }
+        if (!items.length) {
+          results.replaceChildren(h('div', { class: 'no-results' },
+            h('p', {}, res.link
+              ? 'Bu linkteki kitabı bulamadık. Bilgileri elle girebilirsin.'
+              : 'Bu isimle bir kitap bulamadık. Yazımı kontrol edebilir, sadece kitap adıyla arayabilir ya da bilgileri elle girebilirsin.'),
+            manualBtn()));
+          return;
+        }
+        let head = 'Hangisi? Doğru baskıyı seç:';
+        if (res.link) {
+          head = res.link.isbn
+            ? `Bu baskı (ISBN ${res.link.isbn}) kitap kayıtlarında yok. Linkteki ada göre bulduklarımız; ilki linkteki kapakla gelir:`
+            : 'Linkteki ada göre bulduklarımız; ilki linkteki kapakla gelir:';
+        }
         results.replaceChildren(
-          h('p', { class: 'results-head' }, 'Hangisi? Doğru baskıyı seç:'),
+          h('p', { class: 'results-head' }, head),
           h('ul', { class: 'result-list' }, items.map((c) => candidateRow(c, pick))));
       } catch (e) {
         if (my.signal.aborted) return;
         results.replaceChildren(h('div', { class: 'no-results' },
           h('p', {}, e.message || 'Arama yapılamadı.'),
-          h('button', { type: 'button', class: 'btn btn-primary', onclick: manual }, icon('edit'), 'Elle ekle')));
+          manualBtn()));
       }
     }
 
-    async function pick(c, btn) {
+    async function pick(c, btn, how) {
+      if (c.partial) {
+        // linkten yalnızca kapak ve ISBN çıktı: kalanını kullanıcı tamamlasın
+        manual({ title: c.title, author: c.author, covers: c.covers, isbn: c.isbn, source: c.source });
+        return;
+      }
       $$('.result', results).forEach((r) => { r.disabled = true; });
-      btn.classList.add('is-loading');
+      if (btn) btn.classList.add('is-loading');
       const full = await BookApi.details(c, { googleApiKey: S().settings.googleApiKey });
       const data = Object.assign({}, full);
       if (priceIn) {
         data.price = priceIn.value !== '' ? { amount: Number(priceIn.value), currency: 'TRY' } : (full.price && full.price.currency === 'TRY' ? full.price : null);
       }
-      const { error } = act((s) => Core.addBook(s, data, target));
-      if (error) { $$('.result', results).forEach((r) => { r.disabled = false; }); btn.classList.remove('is-loading'); return; }
+      const { snap, error } = act((s) => Core.addBook(s, data, target));
+      if (error) {
+        $$('.result', results).forEach((r) => { r.disabled = false; });
+        if (btn) btn.classList.remove('is-loading');
+        if (how && how.auto) results.replaceChildren();
+        return;
+      }
       m.close();
       if (o.onAdded) o.onAdded();
-      toast(target === 'wishlist' ? `“${data.title}” fiyat etiketiyle rafa kondu.` : `“${data.title}” kitaplığına eklendi.`);
+      const where = target === 'wishlist' ? 'fiyat etiketiyle rafa kondu' : 'kitaplığına eklendi';
+      if (how && how.auto) {
+        toast(`“${data.title}” ${how.via} bulundu ve ${where}.`, { action: 'Geri al', onAction: () => store.restore(snap), timeout: 7000 });
+      } else {
+        toast(`“${data.title}” ${where}.`);
+      }
     }
+
+    // link yapıştırılınca beklemeden ara
+    titleIn.addEventListener('paste', () => setTimeout(() => {
+      const l = BookApi.parseBookLink(titleIn.value);
+      if (l && (l.url || l.isbn)) run();
+    }, 0));
 
     if (o.autorun && titleIn.value.trim()) run();
   }
@@ -1066,9 +1118,11 @@
     const base = existing || Object.assign({ title: '', author: '', genre: '', description: '', pageCount: 0, covers: [], price: null }, opts.prefill || {});
     let covers = (base.covers || []).slice();
     let source = base.source || null;
+    let isbn = base.isbn || '';
+    let year = base.year || '';
 
     const f = {
-      title: h('input', { id: 'eTitle', type: 'text', value: base.title, maxlength: '300', required: true }),
+      title: h('input', { id: 'eTitle', type: 'text', value: base.title, maxlength: '2000', required: true, placeholder: 'Kitap adı ya da Amazon linki' }),
       author: h('input', { id: 'eAuthor', type: 'text', value: base.author, maxlength: '200' }),
       genre: h('input', { id: 'eGenre', type: 'text', value: base.genre, maxlength: '80', list: 'genreList' }),
       pageCount: h('input', { id: 'ePages', type: 'number', inputmode: 'numeric', min: '0', max: String(Core.MAX_PAGES), value: base.pageCount || '' }),
@@ -1091,31 +1145,47 @@
 
     const found = h('div', { class: 'edit-found', 'aria-live': 'polite' });
 
+    // bulunan bir sonucu forma uygula: boş alanlar doldurulur, kapak değişir
+    async function applyCandidate(cand, btn, linkMode) {
+      if (btn) btn.classList.add('is-loading');
+      const full = cand.partial ? cand : await BookApi.details(cand, { googleApiKey: S().settings.googleApiKey });
+      if (linkMode || !f.title.value.trim()) f.title.value = full.title || (linkMode ? '' : f.title.value);
+      if (!f.author.value.trim()) f.author.value = full.author || '';
+      if (full.genre && !f.genre.value.trim()) f.genre.value = full.genre;
+      if (full.pageCount && !Number(f.pageCount.value)) f.pageCount.value = full.pageCount;
+      if (full.description && !f.description.value.trim()) f.description.value = full.description;
+      if (full.covers.length) covers = full.covers.slice();
+      if (full.isbn) isbn = full.isbn;
+      if (full.year) year = full.year;
+      source = full.source;
+      drawPreview();
+      found.replaceChildren(h('p', { class: 'ok-note' }, icon('check'),
+        cand.partial ? 'Linkten kapak alındı. Kitap adını ve diğer bilgileri kontrol edip tamamla.' : 'Bilgiler dolduruldu. Kontrol edip kaydet.'));
+      if (cand.partial || !f.title.value.trim()) f.title.focus();
+    }
+
     async function findOnline() {
       const t = f.title.value.trim();
       if (!t) { f.title.focus(); return; }
-      found.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), 'İnternette aranıyor…'));
+      const linkMode = !!BookApi.parseBookLink(t);
+      found.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), linkMode ? 'Linkteki kitap bulunuyor…' : 'İnternette aranıyor…'));
       try {
-        const { items } = await BookApi.search(t, f.author.value.trim(), { googleApiKey: S().settings.googleApiKey });
+        const res = await BookApi.search(t, f.author.value.trim(), { googleApiKey: S().settings.googleApiKey });
+        const items = res.items;
+        if (res.exact && items.length === 1) { await applyCandidate(items[0], null, true); return; }
         if (!items.length) { found.replaceChildren(h('p', { class: 'muted' }, 'Sonuç bulunamadı.')); return; }
         found.replaceChildren(
           h('p', { class: 'results-head' }, 'Bir sonuç seç; boş alanlar ve kapak onunla doldurulur:'),
-          h('ul', { class: 'result-list result-list-compact' }, items.map((c) => candidateRow(c, async (cand, btn) => {
-            btn.classList.add('is-loading');
-            const full = await BookApi.details(cand, { googleApiKey: S().settings.googleApiKey });
-            if (!f.author.value.trim()) f.author.value = full.author || '';
-            if (full.genre && !f.genre.value.trim()) f.genre.value = full.genre;
-            if (full.pageCount && !Number(f.pageCount.value)) f.pageCount.value = full.pageCount;
-            if (full.description && !f.description.value.trim()) f.description.value = full.description;
-            if (full.covers.length) covers = full.covers.slice();
-            source = full.source;
-            drawPreview();
-            found.replaceChildren(h('p', { class: 'ok-note' }, icon('check'), 'Bilgiler dolduruldu. Kontrol edip kaydet.'));
-          }))));
+          h('ul', { class: 'result-list result-list-compact' }, items.map((c) => candidateRow(c, (cand, btn) => applyCandidate(cand, btn, linkMode)))));
       } catch (e) {
         found.replaceChildren(h('p', { class: 'muted' }, e.message));
       }
     }
+
+    f.title.addEventListener('paste', () => setTimeout(() => {
+      const l = BookApi.parseBookLink(f.title.value);
+      if (l && (l.url || l.isbn)) findOnline();
+    }, 0));
 
     f.coverFile.addEventListener('change', async () => {
       const file = f.coverFile.files && f.coverFile.files[0];
@@ -1171,6 +1241,13 @@
     function save() {
       const title = f.title.value.trim();
       if (!title) { f.title.focus(); return; }
+      const asLink = BookApi.parseBookLink(title);
+      if (asLink && asLink.url) {
+        // kitap adı yerine link kaldıysa önce linkteki kitabı bul
+        toast('Kitap adı alanında link var; önce linkteki kitabı buluyorum.');
+        findOnline();
+        return;
+      }
       const data = {
         title,
         author: f.author.value.trim(),
@@ -1179,6 +1256,8 @@
         description: f.description.value.trim(),
         covers,
         source,
+        isbn,
+        year,
       };
       if (f.price) data.price = f.price.value === '' ? null : { amount: Number(f.price.value), currency: 'TRY' };
       if (f.currentPage) data.currentPage = Number(f.currentPage.value) || 0;
@@ -1469,6 +1548,13 @@
         onAdded: () => wishForm.reset(),
       });
     });
+    // Amazon linki ya da ISBN yapıştırılınca formu beklemeden gönder
+    $('#wishTitleInput').addEventListener('paste', () => setTimeout(() => {
+      const l = BookApi.parseBookLink($('#wishTitleInput').value);
+      if (!l || !(l.url || l.isbn)) return;
+      if (wishForm.requestSubmit) wishForm.requestSubmit();
+      else wishForm.dispatchEvent(new Event('submit', { cancelable: true }));
+    }, 0));
 
     // berjere sürükle-bırak
     Drag.createDrag({

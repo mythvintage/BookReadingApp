@@ -928,6 +928,8 @@ dialog.sheet.is-closing::backdrop { opacity: 0; transition: opacity .18s; }
 .result-info span { font-size: 14px; color: var(--ink-2); }
 .result-info .muted { font-size: 13px; color: var(--ink-3); }
 .result-src { font-size: 12px !important; font-weight: 800; color: #2f7d6a !important; }
+.result-link { border-color: var(--gold); background: #fffaf0; }
+.result-link .result-src { color: #9a6a12 !important; }
 .result-add { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--paper-2); color: #1f6b52; }
 .result-list-compact .result { grid-template-columns: 44px minmax(0, 1fr) auto; }
 .result-list-compact .result-cover { width: 44px; }

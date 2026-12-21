@@ -4,7 +4,7 @@
  * Kitap kapakları görüldükçe önbelleğe alınır. Kitap araması her zaman internetten yapılır.
  * Not: Kayıtların kendisi burada değil, tarayıcının yerel deposunda (localStorage) tutulur.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const APP_CACHE = `kk-app-${VERSION}`;
 const COVER_CACHE = 'kk-covers';
 const FONT_CACHE = 'kk-fonts';
@@ -23,7 +23,7 @@ const APP_FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
 ];
-const COVER_HOSTS = ['covers.openlibrary.org', 'books.google.com', 'books.googleusercontent.com', 'archive.org'];
+const COVER_HOSTS = ['covers.openlibrary.org', 'books.google.com', 'books.googleusercontent.com', 'archive.org', 'images-na.ssl-images-amazon.com', 'm.media-amazon.com'];
 const MAX_COVERS = 400;
 
 self.addEventListener('install', (event) => {
