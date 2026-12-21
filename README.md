@@ -58,7 +58,33 @@ Kitap adı alanına Amazon'daki kitap sayfasının linkini yapıştırman yeterl
 - Amazon sayfasının kendisi okunmaz (tarayıcılar buna izin vermez); her şey linkin içinden ve ISBN'den çıkarılır. Fiyat Amazon'dan alınmaz; Wishlist'te fiyatı kendin yazarsın.
 - Kitap adı alanına doğrudan bir **ISBN** (ör. `978-975-363-802-9`) yazmak da aynı şekilde çalışır.
 
-Google Books, anahtarsız istekleri sık sık sınırlıyor. Türkçe baskılar için daha iyi sonuç istersen Google Cloud'dan ücretsiz bir **Books API anahtarı** alıp **Profil → Gelişmiş** bölümüne yapıştırabilirsin (isteğe bağlı).
+### Özet ve tür her zaman Türkçe
+
+Uygulamanın dili Türkçedir; yabancı dilde özet ya da tür gösterilmez.
+
+- **Tür**, sabit bir Türkçe listeden seçilir (Roman, Bilim Kurgu, Distopya, Polisiye, Fantastik …). Open Library'nin karışık konu etiketlerinde tek bir etikete aldanılmaz; en çok geçen tür seçilir.
+- **Özet** için sırayla şunlara bakılır:
+  1. Bulunan özet zaten Türkçeyse o kullanılır.
+  2. Google Books'ta kitabın Türkçe bir baskısı varsa onun arka kapak yazısı.
+  3. **Türkçe Vikipedi**'de kitabın maddesi varsa onun giriş paragrafı (altında "Kaynak: Vikipedi" yazar).
+  4. Hiçbiri yoksa İngilizce özet **MyMemory** çeviri servisiyle Türkçeye çevrilir (altında "otomatik çevrildi" yazar). Bu servis ücretsizdir ama günlük bir sınırı vardır.
+  5. Türkçesi bulunamazsa özet boş kalır; "Düzenle"den kendin yazabilirsin.
+- Daha önce eklenmiş ve özeti Türkçe olmayan kitaplarda özetin altında **Türkçe özet bul** düğmesi çıkar.
+
+### Google Books anahtarı (önerilir)
+
+Google Books, anahtarsız isteklere çoğu zaman "kota doldu" diye cevap vermiyor. O zaman sonuçlar yalnızca Open Library'den gelir; orada Türkçe baskılar ve Türkçe arka kapak yazıları azdır. Kendi ücretsiz anahtarınla Google düzenli cevap verir:
+
+1. Bilgisayardan [console.cloud.google.com](https://console.cloud.google.com) adresine Google hesabınla gir, yeni bir proje oluştur.
+2. *API'ler ve Hizmetler → Kitaplık* bölümünde **Books API**'yi bul, **Etkinleştir**'e bas.
+3. *Kimlik Bilgileri → Kimlik bilgisi oluştur → API anahtarı* ile anahtar oluştur.
+4. `AIza…` ile başlayan anahtarı uygulamada **Profil → Gelişmiş** bölümüne yapıştır, **Kaydet**'e bas.
+
+Anahtar yalnızca o cihazdaki tarayıcıda saklanır, depoya yazılmaz.
+
+### Neden Amazon sayfası okunmuyor, neden "Google'da arar gibi" aranmıyor?
+
+Uygulama tamamen tarayıcıda çalışır, arkasında bir sunucu yoktur. Tarayıcılar güvenlik gereği bir sitenin başka bir sitenin sayfasını okumasına, o site izin vermedikçe engel olur (CORS). Amazon, D&R, Kitapyurdu gibi siteler bu izni vermez; Amazon ayrıca otomatik okumayı robot kontrolüyle engeller. Google'ın web araması da uygulamalara ücretsiz açık değildir; bulunsa bile sonuçtaki sayfalar yine okunamaz. Bu yüzden uygulama, tarayıcıdan sorgulanmaya izin veren kitap veritabanlarını kullanır: Google Books (Google'ın kitap araması), Open Library, Türkçe Vikipedi ve çeviri servisi.
 
 ## Çalıştırma
 
@@ -82,7 +108,7 @@ index.html            sayfa iskeleti (üç sekme, profil, sekme çubuğu)
 css/style.css         görünüm: oda, kitaplık, berjer, kitapçı
 js/core.js            kurallar: kitap taşıma, okuma ilerlemesi, XP/seviye, kayıt doğrulama
 js/store.js           otomatik kayıt, yedek kopya, geri al
-js/bookApi.js         Open Library + Google Books araması, Amazon linki / ISBN çözme
+js/bookApi.js         kitap araması (Google Books, Open Library), Amazon linki / ISBN, Türkçe özet ve tür
 js/drag.js            fare ve dokunmatik sürükle-bırak
 js/art.js             berjer, lamba, sehpa çizimleri ve ikonlar (SVG)
 js/app.js             arayüz

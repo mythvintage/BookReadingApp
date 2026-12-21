@@ -2,6 +2,7 @@
  * Kitap Köşesi — kitap bilgisi ve kapak arama.
  * Open Library (anahtarsız) ve Google Books (isteğe bağlı API anahtarı ile) birlikte aranır.
  * Amazon ürün linki (ya da ISBN) yapıştırılırsa o baskı ISBN'iyle doğrudan bulunur.
+ * Özet ve tür her zaman Türkçe verilir: Türkçe baskının yazısı, Türkçe Vikipedi ya da makine çevirisi (turkish()).
  * Gelen metinler her zaman düz metin olarak kullanılır; HTML olarak sayfaya basılmaz.
  */
 (function (root, factory) {
@@ -14,26 +15,30 @@
   const GOOGLE = 'https://www.googleapis.com/books/v1/volumes';
   const OL = 'https://openlibrary.org';
   const OL_COVERS = 'https://covers.openlibrary.org/b';
+  const TRWIKI = 'https://tr.wikipedia.org';
+  const MYMEMORY = 'https://api.mymemory.translated.net/get';
   const TIMEOUT_MS = 10000;
 
   // İngilizce tür/konu adlarını Türkçeye çevir. Sıra önemli: özelden genele.
+  // Sonuç her zaman bu listedeki Türkçe adlardan biridir (ya da boş); yabancı dilde tür gösterilmez.
   const GENRES = [
-    [/science fiction|sci-fi|bilim kurgu/i, 'Bilim Kurgu'],
-    [/dystopia/i, 'Distopya'],
+    [/science[- ]?fiction|sci-fi|bilim ?kurgu/i, 'Bilim Kurgu'],
+    [/dystop|distop/i, 'Distopya'],
     [/fantasy|fantastik/i, 'Fantastik'],
     [/horror|korku/i, 'Korku'],
-    [/detective|mystery|crime|polisiye/i, 'Polisiye'],
+    [/detective|mystery|crime fiction|crime stories|murder|polisiye|dedektif/i, 'Polisiye'],
     [/thriller|suspense|gerilim/i, 'Gerilim'],
     [/romance|love stories|romantik/i, 'Romantik'],
-    [/historical fiction/i, 'Tarihî Roman'],
+    [/historical fiction|fiction, historical|tarih[iî] roman|tarihsel roman/i, 'Tarihî Roman'],
     [/comics|graphic novel|manga|çizgi roman/i, 'Çizgi Roman'],
     [/juvenile|children|çocuk/i, 'Çocuk'],
     [/young adult|gençlik/i, 'Gençlik'],
     [/poetry|poems|şiir/i, 'Şiir'],
-    [/drama|plays|tiyatro/i, 'Tiyatro'],
-    [/short stories|öykü|hikaye/i, 'Öykü'],
+    [/\bplays\b|theat(?:er|re)|tiyatro/i, 'Tiyatro'],
+    [/short stories|novella|öykü|hikâye|hikaye/i, 'Öykü'],
     [/humou?r|mizah/i, 'Mizah'],
     [/biography|autobiography|memoir|biyografi/i, 'Biyografi'],
+    [/\bessays?\b|deneme/i, 'Deneme'],
     [/philosophy|felsefe/i, 'Felsefe'],
     [/psychology|psikoloji/i, 'Psikoloji'],
     [/self-help|personal development|kişisel gelişim/i, 'Kişisel Gelişim'],
@@ -48,15 +53,75 @@
     [/classic|klasik/i, 'Klasik'],
     [/fiction|novel|roman|kurgu|edebiyat|literature/i, 'Roman'],
   ];
+  const GENRE_NAMES = new Set(GENRES.map((g) => g[1]));
+  const FICTION_GENRES = new Set(['Bilim Kurgu', 'Distopya', 'Fantastik', 'Korku', 'Polisiye', 'Gerilim', 'Romantik', 'Tarihî Roman',
+    'Çizgi Roman', 'Çocuk', 'Gençlik', 'Şiir', 'Tiyatro', 'Öykü', 'Mizah', 'Klasik']);
 
+  /**
+   * Kısa listelerde (Google kategorileri) en özel tür seçilir.
+   * Uzun konu listelerinde (Open Library'de 100'e varan, karışık etiketler) en çok geçen tür seçilir;
+   * tek bir etikete bakıp yanılmamak için özel bir roman türü en az iki etikette geçmelidir, yoksa "Roman" denir.
+   */
   function mapGenre(list) {
-    const items = (Array.isArray(list) ? list : [list]).filter(Boolean).map(String).slice(0, 40);
-    for (const [re, name] of GENRES) {
-      if (items.some((s) => re.test(s))) return name;
+    const items = (Array.isArray(list) ? list : [list]).filter(Boolean).map(String).slice(0, 120);
+    if (!items.length) return '';
+    if (items.length <= 6) {
+      for (const [re, name] of GENRES) if (items.some((x) => re.test(x))) return name;
+      return '';
     }
-    const first = items[0] || '';
-    return first.length <= 30 ? first : '';
+    const counts = new Map();
+    for (const x of items) {
+      const hit = GENRES.find(([re]) => re.test(x));
+      if (hit) counts.set(hit[1], (counts.get(hit[1]) || 0) + 1);
+    }
+    if (!counts.size) return '';
+    const order = (g) => GENRES.findIndex((r) => r[1] === g);
+    const ranked = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || order(a[0]) - order(b[0]));
+    let fiction = 0;
+    let other = 0;
+    for (const [g, n] of counts) {
+      if (g === 'Roman' || FICTION_GENRES.has(g)) fiction += n; else other += n;
+    }
+    if (fiction >= other) {
+      const best = ranked.find(([g, n]) => FICTION_GENRES.has(g) && n >= 2);
+      return best ? best[0] : 'Roman';
+    }
+    return (ranked.find(([g]) => g !== 'Roman' && !FICTION_GENRES.has(g)) || ranked[0])[0];
   }
+
+  // Türkçe Vikipedi'nin kısa tanımından tür ("George Orwell'in distopik romanı")
+  const TR_GENRE_TEXT = [
+    [/bilim ?kurgu/i, 'Bilim Kurgu'],
+    [/distop/i, 'Distopya'],
+    [/fantastik|fantezi/i, 'Fantastik'],
+    [/korku/i, 'Korku'],
+    [/polisiye|dedektif/i, 'Polisiye'],
+    [/gerilim/i, 'Gerilim'],
+    [/aşk roman|romantik/i, 'Romantik'],
+    [/tarih[iî] roman|tarihsel roman/i, 'Tarihî Roman'],
+    [/çizgi roman|manga/i, 'Çizgi Roman'],
+    [/çocuk (?:kitab|roman|edebiyat|öykü|masal)/i, 'Çocuk'],
+    [/gençlik roman/i, 'Gençlik'],
+    [/şiir/i, 'Şiir'],
+    [/tiyatro/i, 'Tiyatro'],
+    [/öykü|hikâye|hikaye|novella/i, 'Öykü'],
+    [/mizah/i, 'Mizah'],
+    [/otobiyografi|biyografi|anı kitab|anıları/i, 'Biyografi'],
+    [/deneme/i, 'Deneme'],
+    [/felsefe/i, 'Felsefe'],
+    [/roman/i, 'Roman'],
+  ];
+
+  function genreFromTurkishText(texts) {
+    for (const t of texts) {
+      if (!t) continue;
+      for (const [re, name] of TR_GENRE_TEXT) if (re.test(t)) return name;
+    }
+    return '';
+  }
+
+  /** Tür adı Türkçe listemizde mi? */
+  function isTurkishGenre(g) { return GENRE_NAMES.has(String(g || '').trim()); }
 
   function decodeEntities(s) {
     if (root.document) {
@@ -89,7 +154,7 @@
   }
 
   function norm(s) {
-    return String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    return String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
   async function getJSON(url, signal) {
@@ -515,6 +580,197 @@
     return { items: ranked.slice(0, 12), errors };
   }
 
+  /* ---------- Türkçe özet ---------- */
+
+  // yalnızca Türkçede geçen sık kelimeler ("de", "en", "o" gibi başka dillerde de olanlar yok)
+  const TR_STOP = new Set(('ve bir bu ile için olarak gibi daha çok ama sonra kadar her şey kendi tarafından yılında '
+    + 'olan olduğu onun ona adlı ise veya değil bile çünkü ancak şu onu bunu ilk büyük yeni artık hiç bunun').split(' '));
+  // İngilizce ve diğer yaygın dillerin sık kelimeleri
+  const FOREIGN_STOP = new Set(('the and of to in is that his her it with for as was he she on by an are from this which their '
+    + 'who has have be at its into one when what about after they them been were will would can '
+    + 'el la los las del que con por una une le les des du est der die das und ist mit von il di che').split(' '));
+  const EN_ONLY = new Set('the and of to is that his her it with for was he she on by are from this which their who has have'.split(' '));
+
+  function langScore(text) {
+    const s = String(text || '').slice(0, 2000);
+    const words = s.toLocaleLowerCase('tr').match(/\p{L}+/gu) || [];
+    let tr = 0;
+    let foreign = 0;
+    let en = 0;
+    for (const w of words) {
+      if (TR_STOP.has(w)) tr += 1;
+      else if (FOREIGN_STOP.has(w)) foreign += 1;
+      if (EN_ONLY.has(w)) en += 1;
+    }
+    tr += (s.match(/[ğışĞİŞ]/g) || []).length; // bu harfler neredeyse yalnızca Türkçede var
+    return { tr, foreign, en };
+  }
+
+  /** Metin Türkçe mi? (özetlerin dilini anlamak için kaba ama yeterli bir ölçü) */
+  function isTurkish(text) {
+    const { tr, foreign } = langScore(text);
+    return tr >= 2 && tr > foreign * 1.5;
+  }
+
+  function isEnglish(text) {
+    const { tr, en, foreign } = langScore(text);
+    return en >= 3 && en * 2 >= foreign && en > tr;
+  }
+
+  /** Metni en fazla max karakterde, cümle sonunda keser. */
+  function shortenText(text, max) {
+    const s = String(text || '').trim();
+    if (s.length <= max) return s;
+    const cut = s.slice(0, max);
+    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    return end > max * 0.5 ? cut.slice(0, end + 1).trim() : cut.replace(/\s+\S*$/, '').trim() + '…';
+  }
+
+  function byteLen(s) {
+    return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : unescape(encodeURIComponent(s)).length;
+  }
+
+  /** Çeviri servisine gidecek parçalar: cümle sınırında, her biri en fazla max bayt. */
+  function chunkText(text, max) {
+    const sentences = String(text).replace(/\s+/g, ' ').match(/[^.!?]+(?:[.!?]+["'”’)]*|$)\s*/g) || [];
+    const chunks = [];
+    let cur = '';
+    const push = () => { if (cur.trim()) chunks.push(cur.trim()); cur = ''; };
+    for (const sentence of sentences) {
+      if (cur && byteLen(cur + sentence) > max) push();
+      if (byteLen(sentence) > max) {
+        for (const word of sentence.split(' ')) {
+          if (cur && byteLen(cur + ' ' + word) > max) push();
+          cur += (cur ? ' ' : '') + word;
+        }
+        continue;
+      }
+      cur += sentence;
+    }
+    push();
+    return chunks;
+  }
+
+  /**
+   * İngilizce özeti Türkçeye çevirir (MyMemory ücretsiz çeviri servisi; anahtar istemez, IP başına günlük sınırı var).
+   * Servis sınırı dolmuşsa ya da sonuç Türkçe değilse hata fırlatır.
+   */
+  async function translateToTurkish(text, signal) {
+    const src = shortenText(cleanText(text), 1200);
+    const out = [];
+    for (const para of src.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean)) {
+      const parts = [];
+      for (const chunk of chunkText(para, 450)) {
+        const d = await getJSON(`${MYMEMORY}?${new URLSearchParams({ q: chunk, langpair: 'en|tr' })}`, signal);
+        const t = d && d.responseData && d.responseData.translatedText;
+        if (Number(d && d.responseStatus) !== 200 || d.quotaFinished || !t || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/i.test(t)) {
+          throw new Error('Çeviri servisi şu an çeviri yapmıyor.');
+        }
+        parts.push(cleanText(t));
+      }
+      out.push(parts.join(' '));
+    }
+    const result = out.join('\n\n').trim();
+    if (!isTurkish(result)) throw new Error('Çeviri Türkçe gelmedi.');
+    return result;
+  }
+
+  // kitap maddesi mi? (film, dizi, yazar maddesi değil)
+  const WIKI_BOOK = /roman|kitab|kitap|öykü|hikâye|hikaye|novella|şiir|eser|yapıt|deneme|masal|anlatı|seri/i;
+  const WIKI_NOT_BOOK = /film|dizi|albüm|şarkı|oyunu|opera|müzikal|anlam ayrımı|televizyon|karakter/i;
+
+  /** 1984 → "bin dokuz yüz seksen dört" (Vikipedi'de sayı adlı kitaplar yazıyla geçer) */
+  function numberToWords(n) {
+    const ones = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'];
+    const tens = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
+    if (!(n > 0 && n < 10000)) return '';
+    const th = Math.floor(n / 1000);
+    const hu = Math.floor((n % 1000) / 100);
+    return [
+      th ? (th === 1 ? 'bin' : `${ones[th]} bin`) : '',
+      hu ? (hu === 1 ? 'yüz' : `${ones[hu]} yüz`) : '',
+      tens[Math.floor((n % 100) / 10)],
+      ones[n % 10],
+    ].filter(Boolean).join(' ');
+  }
+
+  /** Türkçe Vikipedi'de kitabın maddesi: Türkçe tanıtım paragrafı ve tür. Emin olunamazsa null. */
+  async function wikiBook(title, author, signal) {
+    const t = String(title || '').trim();
+    if (!t) return null;
+    const q = [t, author].filter(Boolean).join(' ');
+    const data = await getJSON(`${TRWIKI}/w/rest.php/v1/search/page?${new URLSearchParams({ q, limit: '6' })}`, signal);
+    const nt = norm(t);
+    const tWords = nt.split(' ').filter(Boolean);
+    const wanted = [nt];
+    if (/^\d{1,4}$/.test(nt)) wanted.push(norm(numberToWords(Number(nt))));
+    const last = norm(author).split(' ').filter(Boolean).pop() || '';
+    const page = (data.pages || []).find((p) => {
+      const d = String(p.description || '');
+      if (!WIKI_BOOK.test(d) || WIKI_NOT_BOOK.test(d)) return false;
+      const names = [p.title, p.matched_title].filter(Boolean).map((x) => norm(String(x).replace(/\s*\([^)]*\)\s*$/, '')));
+      const titleOk = names.some((n) => wanted.includes(n) || (tWords.length >= 2 && n.split(' ').length >= 2 && (n.includes(nt) || nt.includes(n))));
+      if (!titleOk) return false;
+      const words = new Set(norm(d + ' ' + (p.excerpt || '')).split(' '));
+      return !last || words.has(last) || tWords.length >= 2;
+    });
+    if (!page) return null;
+    const sum = await getJSON(`${TRWIKI}/api/rest_v1/page/summary/${encodeURIComponent(page.key)}`, signal);
+    const extract = cleanText(sum.extract || '');
+    if (sum.type === 'disambiguation' || !extract || !isTurkish(extract)) return null;
+    const first = (extract.match(/^[^.]*\./) || [extract])[0];
+    return {
+      description: shortenText(extract, 1000),
+      genre: genreFromTurkishText([sum.description || page.description, first]),
+    };
+  }
+
+  /** Google Books'ta aynı kitabın Türkçe bir baskısı varsa onun arka kapak yazısı. */
+  function googleTurkish(title, author, key, signal) {
+    return withGoogle(key, async () => {
+      const q = [title ? `intitle:${title}` : '', author ? `inauthor:${author}` : ''].filter(Boolean).join(' ');
+      if (!q) return null;
+      const data = await getJSON(googleUrl(q, key, { langRestrict: 'tr', maxResults: '5' }), signal);
+      const want = norm(title);
+      const hit = (data.items || []).map(fromGoogle).find((c) => isTurkish(c.description) && (norm(c.title) === want || norm(c.title).startsWith(want + ' ')));
+      return hit || null;
+    }, null);
+  }
+
+  /**
+   * Kitabın özetini ve türünü Türkçe yapar. Özet sırası:
+   *   1) eldeki özet zaten Türkçeyse o,
+   *   2) Google Books'taki Türkçe baskının arka kapak yazısı,
+   *   3) Türkçe Vikipedi'deki maddenin tanıtım paragrafı,
+   *   4) eldeki İngilizce özetin makine çevirisi.
+   * Hiçbiri olmazsa özet boş kalır; yabancı dilde özet gösterilmez.
+   * Sonuç: { description, genre, descriptionSource: 'original' | 'google' | 'wikipedia' | 'translation' | '' }
+   */
+  async function turkish(book, opts) {
+    const o = opts || {};
+    const c = book || {};
+    let description = isTurkish(c.description) ? String(c.description) : '';
+    let source = description ? 'original' : '';
+    let genre = isTurkishGenre(c.genre) ? c.genre : mapGenre([c.genre]);
+    if (!description || !genre || genre === 'Roman') {
+      const [g, w] = await Promise.all([
+        description ? null : googleTurkish(c.title, c.author, o.googleApiKey, o.signal).catch(() => null),
+        wikiBook(c.title, c.author, o.signal).catch(() => null),
+      ]);
+      if (!description && g) { description = g.description; source = 'google'; }
+      if (!description && w) { description = w.description; source = 'wikipedia'; }
+      if (w && w.genre && (!genre || (genre === 'Roman' && w.genre !== 'Roman'))) genre = w.genre;
+      if (!genre && g && g.genre) genre = g.genre;
+    }
+    if (!description && c.description && isEnglish(c.description)) {
+      try {
+        description = await translateToTurkish(c.description, o.signal);
+        source = 'translation';
+      } catch (e) { /* çeviri yoksa özet boş kalır */ }
+    }
+    return { description, genre: genre || '', descriptionSource: source };
+  }
+
   /* ---------- Amazon linki / ISBN ile arama ---------- */
 
   const SHORT_LINK_MSG = 'Kısa Amazon linkleri (amzn.eu/…, amzn.to/…) tarayıcıdan açılamıyor. '
@@ -609,11 +865,25 @@
     }
     // linkteki baskının kapağı her zaman önde kalsın
     if (candidate.leadCovers && candidate.leadCovers.length) c.covers = uniq(candidate.leadCovers.concat(c.covers));
+    // özet ve tür Türkçe
+    if (o.turkish !== false) {
+      try {
+        const tr = await turkish(c, o);
+        c.description = tr.description;
+        c.genre = tr.genre;
+        c.descriptionSource = tr.descriptionSource;
+      } catch (e) {
+        if (!isTurkish(c.description)) c.description = '';
+        if (!isTurkishGenre(c.genre)) c.genre = '';
+      }
+    }
     return c;
   }
 
   return {
     search, details, cleanText, mapGenre, fromGoogle, fromOpenLibrary,
     parseBookLink, toIsbn13, isbn13to10, amazonCovers, SHORT_LINK_MSG,
+    turkish, isTurkish, isTurkishGenre, translateToTurkish, chunkText, shortenText,
+    googleLimited: () => Date.now() < googleBlockedUntil,
   };
 });

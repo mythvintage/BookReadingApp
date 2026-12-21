@@ -147,13 +147,14 @@ test('Amazon linki: Google yoksa Open Library baskısı yeter; ayrıntıda Amazo
     [/googleapis\.com/, { totalItems: 0 }],
     [/openlibrary\.org\/api\/books/, OL_EDITION],
     [/openlibrary\.org\/search\.json\?isbn=9789753638029/, { docs: [{ key: '/works/OL9W', title: 'Kürk Mantolu Madonna', author_name: ['Sabahattin Ali'], number_of_pages_median: 176 }] }],
-    [/openlibrary\.org\/works\/OL9W\.json/, { description: { value: 'Eserin özeti' }, covers: [456] }],
+    [/openlibrary\.org\/works\/OL9W\.json/, { description: { value: 'Raif Efendi\'nin sessiz hayatını ve büyük aşkını anlatan bir roman.' }, covers: [456] }],
   ]);
   try {
     const res = await BookApi.search('https://www.amazon.com.tr/dp/9753638027', '', {});
     assert.equal(res.exact, true);
     const full = await BookApi.details(res.items[0], {});
-    assert.equal(full.description, 'Eserin özeti');
+    assert.equal(full.description, 'Raif Efendi\'nin sessiz hayatını ve büyük aşkını anlatan bir roman.');
+    assert.equal(full.descriptionSource, 'original');
     assert.equal(full.genre, 'Roman');
     assert.match(full.covers[0], /amazon\.com\/images\/P\/9753638027\./);
   } finally { m.restore(); }
@@ -203,4 +204,97 @@ test('kısa link ve metin yoksa anlaşılır hata verilir', async () => {
     await assert.rejects(BookApi.search('https://amzn.eu/d/4xYz1Ab', '', {}), (e) => e.code === 'SHORT_LINK');
     assert.equal(m.calls.length, 0);
   } finally { m.restore(); }
+});
+
+/* ---------- Türkçe özet ve tür ---------- */
+
+test('özetin dili anlaşılır', () => {
+  assert.equal(BookApi.isTurkish('Raif Efendi, sessiz ve sıradan görünen bir memurdur.'), true);
+  assert.equal(BookApi.isTurkish('Animal Farm is a brilliant political satire and a powerful story.'), false);
+  assert.equal(BookApi.isTurkish('Una novela sobre la vida en el campo y la familia de un hombre.'), false);
+  assert.equal(BookApi.isTurkish("Orhan Pamuk's novel is set in İstanbul and Kars, where the hero is a poet."), false);
+});
+
+test('türler her zaman Türkçe: tek etikete aldanmaz, yabancı etiket yazılmaz', () => {
+  const animalFarm = ['British and Irish fiction', 'classic', 'animal drama', 'Fiction, political', 'Fiction, satire', 'English literature',
+    'Fiction', 'Literature', 'Drama (dramatic works by one author)', 'Animals, fiction', 'Totalitarianism', 'Fiction, science fiction, general', 'Satire'];
+  assert.equal(BookApi.mapGenre(animalFarm), 'Roman');
+  const nineteen = ['futurology', 'censorship', 'Dystopias', 'Fiction', 'Science Fiction', 'Fiction, dystopian', 'Dystopias in literature', 'Classics'];
+  assert.equal(BookApi.mapGenre(nineteen), 'Distopya');
+  assert.equal(BookApi.mapGenre(['Totalitarianism']), '');
+  assert.equal(BookApi.mapGenre(['Fiction / Science Fiction / General']), 'Bilim Kurgu');
+});
+
+// tr.wikipedia.org'un "1984 George Orwell" aramasına verdiği gerçek cevabın kısaltılmışı
+const WIKI_SEARCH = { pages: [
+  { key: 'George_Orwell', title: 'George Orwell', matched_title: null, description: 'İngiliz yazar ve gazeteci' },
+  { key: 'Yenisöylem', title: 'Yenisöylem', matched_title: null, description: "George Orwell'in 1984 adlı romanında geçen kurgusal dil" },
+  { key: '1984_(film,_1956)', title: '1984 (film, 1956)', matched_title: null, description: null },
+  { key: 'Bin_Dokuz_Yüz_Seksen_Dört', title: 'Bin Dokuz Yüz Seksen Dört', matched_title: null, description: 'George Orwell romanı (1949)' },
+] };
+const WIKI_SUMMARY = { type: 'standard', title: 'Bin Dokuz Yüz Seksen Dört', description: "George Orwell'in 1949'da yayımlanan distopik romanı",
+  extract: "Bin Dokuz Yüz Seksen Dört, George Orwell tarafından yazılan ve 1949 yılında yayımlanan distopik bir romandır. Roman, her şeyin gözetlendiği bir dünyayı anlatır." };
+
+test('İngilizce özet yerine Türkçe Vikipedi maddesi gelir, tür de oradan', async () => {
+  const m = mockFetch([
+    [/tr\.wikipedia\.org\/w\/rest\.php\/v1\/search\/page/, WIKI_SEARCH],
+    [/tr\.wikipedia\.org\/api\/rest_v1\/page\/summary\/Bin_Dokuz/, WIKI_SUMMARY],
+  ]);
+  try {
+    const r = await BookApi.turkish({ title: '1984', author: 'George Orwell', genre: 'Roman', description: 'One of the most celebrated classics of the twentieth century, this is the story of a man in a state.' }, {});
+    assert.equal(r.descriptionSource, 'wikipedia');
+    assert.match(r.description, /^Bin Dokuz Yüz Seksen Dört, George Orwell tarafından/);
+    assert.equal(r.genre, 'Distopya');
+    assert.ok(!m.calls.some((u) => u.includes('mymemory')), 'Vikipedi varken çeviri yapılmaz');
+  } finally { m.restore(); }
+});
+
+test('Türkçe kaynak yoksa İngilizce özet Türkçeye çevrilir', async () => {
+  const m = mockFetch([
+    [/tr\.wikipedia\.org\/w\/rest\.php/, { pages: [] }],
+    [/api\.mymemory\.translated\.net/, (u) => {
+      const q = new URL(u).searchParams.get('q');
+      assert.equal(new URL(u).searchParams.get('langpair'), 'en|tr');
+      const tr = q.startsWith('Animal') ? 'Hayvan Çiftliği, devrimler ve iktidar üzerine parlak bir siyasi hicivdir.' : 'Bütün hayvanlar eşittir ama bazıları daha eşittir.';
+      return { responseStatus: 200, responseData: { translatedText: tr } };
+    }],
+  ]);
+  try {
+    const long = 'Animal Farm is a brilliant political satire and a powerful and affecting story of revolutions and idealism, power and corruption. '
+      + "'All animals are equal. But some animals are more equal than others.' This is the famous line of the book and it has been quoted for many decades by readers.";
+    const r = await BookApi.turkish({ title: 'Hayvan Çiftliği', author: 'George Orwell', genre: '', description: long }, {});
+    assert.equal(r.descriptionSource, 'translation');
+    assert.match(r.description, /^Hayvan Çiftliği, devrimler/);
+    assert.ok(m.calls.filter((u) => u.includes('mymemory')).length >= 1);
+  } finally { m.restore(); }
+});
+
+test('çeviri servisi sınırı dolmuşsa İngilizce özet gösterilmez', async () => {
+  const m = mockFetch([
+    [/tr\.wikipedia\.org/, 429],
+    [/api\.mymemory\.translated\.net/, { responseStatus: 429, quotaFinished: true, responseData: { translatedText: 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY.' } }],
+  ]);
+  try {
+    const r = await BookApi.turkish({ title: 'X', author: 'Y', genre: 'Science fiction', description: 'This is the story of a man and his dog who travel to the stars and find a new home.' }, {});
+    assert.equal(r.description, '');
+    assert.equal(r.descriptionSource, '');
+    assert.equal(r.genre, 'Bilim Kurgu');
+  } finally { m.restore(); }
+});
+
+test('özet zaten Türkçeyse ve tür belliyse hiçbir yere sorulmaz', async () => {
+  const m = mockFetch([]);
+  try {
+    const r = await BookApi.turkish({ title: 'Dune', author: 'Frank Herbert', genre: 'Bilim Kurgu', description: 'Çöl gezegeni Arrakis, evrendeki en değerli maddenin tek kaynağıdır.' }, {});
+    assert.equal(r.descriptionSource, 'original');
+    assert.equal(r.genre, 'Bilim Kurgu');
+    assert.equal(m.calls.length, 0);
+  } finally { m.restore(); }
+});
+
+test('çeviri parçaları cümle sınırında ve sınırın altında', () => {
+  const chunks = BookApi.chunkText('Birinci cümle burada. İkinci cümle de burada! Üçüncü mü? '.repeat(20), 120);
+  assert.ok(chunks.length > 1);
+  for (const c of chunks) assert.ok(Buffer.byteLength(c) <= 120, c);
+  assert.ok(chunks.every((c) => /[.!?]$/.test(c)));
 });

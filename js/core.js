@@ -114,6 +114,8 @@
       author: str(d.author, 200),
       genre: str(d.genre, 80),
       description: str(d.description, 8000),
+      // özetin nereden geldiği: 'wikipedia' (kaynak gösterilir), 'translation' (makine çevirisi), 'google', 'original' ya da boş
+      descriptionSource: str(d.descriptionSource, 20),
       pageCount,
       currentPage: int(d.currentPage, 0, pageCount || MAX_PAGES, 0),
       finished: !!d.finished,
@@ -346,7 +348,7 @@
     return b;
   }
 
-  const EDITABLE = ['title', 'author', 'genre', 'description', 'pageCount', 'currentPage', 'covers', 'price', 'isbn', 'year', 'source'];
+  const EDITABLE = ['title', 'author', 'genre', 'description', 'descriptionSource', 'pageCount', 'currentPage', 'covers', 'price', 'isbn', 'year', 'source'];
 
   function updateBook(state, id, patch) {
     const b = getBook(state, id);

@@ -533,7 +533,7 @@
     $('#homeChair').classList.toggle('is-occupied', !!b);
     renderMiniBookcase();
     const card = $('#readingCard');
-    const sig = b ? JSON.stringify([b.id, b.title, b.author, b.genre, b.description, b.pageCount, b.currentPage, b.finished, b.covers[0], b.year]) : 'empty:' + s.shelf.length;
+    const sig = b ? JSON.stringify([b.id, b.title, b.author, b.genre, b.description, b.descriptionSource, b.pageCount, b.currentPage, b.finished, b.covers[0], b.year]) : 'empty:' + s.shelf.length;
     if (card.dataset.sig === sig) return;
     card.dataset.sig = sig;
     card.replaceChildren(...(b ? readingCard(b) : emptyCard()));
@@ -583,7 +583,7 @@
 
     out.push(h('section', { class: 'rc-desc' },
       h('h3', {}, 'Arka kapak'),
-      descriptionEl(b.description, 'Bu kitap için özet yok. "Düzenle"den ekleyebilir ya da internetten bulabilirsin.'),
+      descriptionEl(b.description, 'Bu kitap için özet yok. "Düzenle"den ekleyebilir ya da internetten bulabilirsin.', b),
       meta.length ? h('p', { class: 'rc-meta' }, meta.join(' · ')) : null));
 
     out.push(h('div', { class: 'rc-actions' },
@@ -593,24 +593,69 @@
     return out;
   }
 
-  function descriptionEl(text, emptyText) {
-    if (!text) return h('p', { class: 'desc muted' }, emptyText);
-    const p = h('p', { class: 'desc is-clamped' }, text);
-    const wrap = h('div', { class: 'desc-wrap' }, p);
-    if (text.length > 280) {
-      const more = h('button', {
-        type: 'button', class: 'link-btn', 'aria-expanded': 'false',
-        onclick: () => {
-          const open = p.classList.toggle('is-clamped') === false;
-          more.textContent = open ? 'Daha az göster' : 'Devamını oku';
-          more.setAttribute('aria-expanded', String(open));
-        },
-      }, 'Devamını oku');
-      wrap.append(more);
+  const DESC_NOTE = {
+    wikipedia: 'Kaynak: Vikipedi',
+    translation: 'Bu özet İngilizceden otomatik çevrildi.',
+  };
+
+  /** Özet metni. book verilirse özet Türkçe değilken "Türkçe özet bul" düğmesi de çıkar. */
+  function descriptionEl(text, emptyText, book) {
+    const wrap = h('div', { class: 'desc-wrap' });
+    if (!text) {
+      wrap.append(h('p', { class: 'desc muted' }, emptyText));
     } else {
-      p.classList.remove('is-clamped');
+      const p = h('p', { class: 'desc is-clamped' }, text);
+      wrap.append(p);
+      if (text.length > 280) {
+        const more = h('button', {
+          type: 'button', class: 'link-btn', 'aria-expanded': 'false',
+          onclick: () => {
+            const open = p.classList.toggle('is-clamped') === false;
+            more.textContent = open ? 'Daha az göster' : 'Devamını oku';
+            more.setAttribute('aria-expanded', String(open));
+          },
+        }, 'Devamını oku');
+        wrap.append(more);
+      } else {
+        p.classList.remove('is-clamped');
+      }
+      const note = book && DESC_NOTE[book.descriptionSource];
+      if (note) wrap.append(h('p', { class: 'desc-note' }, note));
     }
+    if (book && book.id && (!text || !BookApi.isTurkish(text))) wrap.append(turkishButton(book.id, wrap, emptyText, !!text));
     return wrap;
+  }
+
+  /** Kitaptaki yabancı dildeki (ya da boş) özeti Türkçesiyle değiştirir; türü de Türkçe yapar. */
+  function turkishButton(id, wrap, emptyText, hasText) {
+    const label = hasText ? 'Türkçe özet bul' : 'İnternetten Türkçe özet bul';
+    const btn = h('button', { type: 'button', class: 'btn btn-ghost-dark btn-small tr-btn' }, icon('search'), label);
+    btn.addEventListener('click', async () => {
+      const b = S().books[id];
+      if (!b) return;
+      btn.disabled = true;
+      btn.replaceChildren(h('span', { class: 'spinner spinner-small' }), 'Türkçe özet aranıyor…');
+      let r = null;
+      try { r = await BookApi.turkish(b, { googleApiKey: S().settings.googleApiKey }); } catch (e) { r = null; }
+      const cur = S().books[id];
+      if (!cur) return;
+      const patch = {};
+      if (r && r.description) { patch.description = r.description; patch.descriptionSource = r.descriptionSource; }
+      if (r && r.genre !== cur.genre && (!BookApi.isTurkishGenre(cur.genre) || (cur.genre === 'Roman' && r.genre))) patch.genre = r.genre;
+      if (!Object.keys(patch).length) {
+        btn.disabled = false;
+        btn.replaceChildren(icon('search'), label);
+        toast('Bu kitap için Türkçe özet bulunamadı. "Düzenle"den kendin yazabilirsin.');
+        return;
+      }
+      const { snap, error } = act((s) => Core.updateBook(s, id, patch), { silentXp: true });
+      if (error) return;
+      if (wrap.isConnected) wrap.replaceWith(descriptionEl(patch.description || cur.description, emptyText, S().books[id]));
+      const msg = !patch.description ? 'Türkçe özet bulunamadı; türü Türkçeleştirildi.'
+        : patch.descriptionSource === 'translation' ? 'Özet Türkçeye çevrildi.' : 'Türkçe özet eklendi.';
+      toast(msg, { action: 'Geri al', onAction: () => store.restore(snap) });
+    });
+    return btn;
   }
 
   function pageForm(b) {
@@ -894,7 +939,7 @@
               h('span', {}, `%${pct} · ${nf(b.currentPage)}/${nf(b.pageCount)}`))
             : null)),
       h('h3', { class: 'detail-h' }, 'Arka kapak'),
-      descriptionEl(b.description, 'Özet eklenmemiş.'));
+      descriptionEl(b.description, 'Özet eklenmemiş.', b));
 
     const actions = [];
     let m;
@@ -931,6 +976,16 @@
   /* =========================================================
    * Kitap arama ve ekleme
    * ======================================================= */
+
+  /** Google Books anahtarsız isteklere cevap vermiyorsa (kota) sonuçların altında açıklama. */
+  function googleNote() {
+    if (S().settings.googleApiKey || !BookApi.googleLimited()) return null;
+    return h('p', { class: 'search-note' },
+      'Google Books şu an anahtarsız isteklere cevap vermiyor; sonuçlar yalnızca Open Library\'den. ',
+      'Türkçe baskıları ve arka kapak yazılarını daha iyi bulmak için ',
+      h('strong', {}, 'Profil → Gelişmiş'),
+      ' bölümünden ücretsiz bir Google anahtarı ekleyebilirsin.');
+  }
 
   function sourceLabel(c) {
     if (c.fromLink) {
@@ -1008,7 +1063,7 @@
         if (res.exact && items.length === 1) {
           // linkteki/ISBN'deki baskı kesin bulundu: seçtirmeden doğrudan ekle (geri alınabilir)
           const c = items[0];
-          results.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), `Bulundu: “${c.title}”. Ekleniyor…`));
+          results.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), `Bulundu: “${c.title}”. Türkçe özeti hazırlanıyor…`));
           await pick(c, null, { auto: true, via: res.link && res.link.url ? 'Amazon linkinden' : 'ISBN ile' });
           return;
         }
@@ -1017,7 +1072,7 @@
             h('p', {}, res.link
               ? 'Bu linkteki kitabı bulamadık. Bilgileri elle girebilirsin.'
               : 'Bu isimle bir kitap bulamadık. Yazımı kontrol edebilir, sadece kitap adıyla arayabilir ya da bilgileri elle girebilirsin.'),
-            manualBtn()));
+            manualBtn()), googleNote());
           return;
         }
         let head = 'Hangisi? Doğru baskıyı seç:';
@@ -1028,7 +1083,8 @@
         }
         results.replaceChildren(
           h('p', { class: 'results-head' }, head),
-          h('ul', { class: 'result-list' }, items.map((c) => candidateRow(c, pick))));
+          h('ul', { class: 'result-list' }, items.map((c) => candidateRow(c, pick))),
+          googleNote());
       } catch (e) {
         if (my.signal.aborted) return;
         results.replaceChildren(h('div', { class: 'no-results' },
@@ -1060,10 +1116,12 @@
       m.close();
       if (o.onAdded) o.onAdded();
       const where = target === 'wishlist' ? 'fiyat etiketiyle rafa kondu' : 'kitaplığına eklendi';
+      const descNote = data.descriptionSource === 'translation' ? ' Özet Türkçeye çevrildi.'
+        : !data.description ? ' Türkçe özet bulunamadı.' : '';
       if (how && how.auto) {
-        toast(`“${data.title}” ${how.via} bulundu ve ${where}.`, { action: 'Geri al', onAction: () => store.restore(snap), timeout: 7000 });
+        toast(`“${data.title}” ${how.via} bulundu ve ${where}.${descNote}`, { action: 'Geri al', onAction: () => store.restore(snap), timeout: 7000 });
       } else {
-        toast(`“${data.title}” ${where}.`);
+        toast(`“${data.title}” ${where}.${descNote}`);
       }
     }
 
@@ -1120,6 +1178,8 @@
     let source = base.source || null;
     let isbn = base.isbn || '';
     let year = base.year || '';
+    let descSource = base.descriptionSource || '';
+    let autoDesc = base.description || '';
 
     const f = {
       title: h('input', { id: 'eTitle', type: 'text', value: base.title, maxlength: '2000', required: true, placeholder: 'Kitap adı ya da Amazon linki' }),
@@ -1151,9 +1211,14 @@
       const full = cand.partial ? cand : await BookApi.details(cand, { googleApiKey: S().settings.googleApiKey });
       if (linkMode || !f.title.value.trim()) f.title.value = full.title || (linkMode ? '' : f.title.value);
       if (!f.author.value.trim()) f.author.value = full.author || '';
-      if (full.genre && !f.genre.value.trim()) f.genre.value = full.genre;
+      // boş ya da Türkçe olmayan tür/özet, bulunan Türkçesiyle değişir
+      if (full.genre && (!f.genre.value.trim() || !BookApi.isTurkishGenre(f.genre.value))) f.genre.value = full.genre;
       if (full.pageCount && !Number(f.pageCount.value)) f.pageCount.value = full.pageCount;
-      if (full.description && !f.description.value.trim()) f.description.value = full.description;
+      if (full.description && (!f.description.value.trim() || !BookApi.isTurkish(f.description.value))) {
+        f.description.value = full.description;
+        autoDesc = full.description;
+        descSource = full.descriptionSource || '';
+      }
       if (full.covers.length) covers = full.covers.slice();
       if (full.isbn) isbn = full.isbn;
       if (full.year) year = full.year;
@@ -1254,6 +1319,8 @@
         genre: f.genre.value.trim(),
         pageCount: Number(f.pageCount.value) || 0,
         description: f.description.value.trim(),
+        // özet elle değiştirildiyse artık çeviri/Vikipedi değil
+        descriptionSource: f.description.value.trim() === autoDesc.trim() ? descSource : '',
         covers,
         source,
         isbn,
@@ -1392,9 +1459,15 @@
       h('details', { class: 'advanced' },
         h('summary', {}, 'Gelişmiş'),
         h('div', { class: 'field' },
-          h('label', { for: 'pKey' }, 'Google Books API anahtarı (isteğe bağlı)'),
+          h('label', { for: 'pKey' }, 'Google Books API anahtarı (isteğe bağlı, ücretsiz)'),
           keyIn,
-          h('p', { class: 'help' }, 'Kitaplar Open Library ve Google Books\'ta aranır. Google, anahtarsız istekleri sık sık sınırlar; Türkçe baskılar için kendi ücretsiz anahtarını girersen sonuçlar iyileşir.')),
+          h('p', { class: 'help' }, 'Kitaplar Google Books ve Open Library\'de aranır. Google, anahtarsız isteklere çoğu zaman cevap vermiyor; '
+            + 'o zaman Türkçe baskılar ve arka kapak yazıları eksik kalır. Kendi anahtarınla Google düzenli olarak cevap verir. Anahtar yalnızca bu cihazda saklanır.'),
+          h('ol', { class: 'key-steps' },
+            h('li', {}, 'Bilgisayardan console.cloud.google.com adresine Google hesabınla gir ve yeni bir proje oluştur.'),
+            h('li', {}, '"API\'ler ve Hizmetler → Kitaplık" bölümünde "Books API"yi bul ve Etkinleştir\'e bas.'),
+            h('li', {}, '"Kimlik Bilgileri → Kimlik bilgisi oluştur → API anahtarı" ile anahtar oluştur.'),
+            h('li', {}, '"AIza…" ile başlayan anahtarı kopyala, yukarıdaki kutuya yapıştır ve Kaydet\'e bas.'))),
         h('button', { type: 'button', class: 'btn btn-ghost-danger', onclick: resetAll }, icon('reset'), 'Tüm verileri sıfırla')));
 
     const m = openModal({
