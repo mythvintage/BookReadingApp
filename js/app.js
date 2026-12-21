@@ -636,7 +636,7 @@
       btn.disabled = true;
       btn.replaceChildren(h('span', { class: 'spinner spinner-small' }), 'Türkçe özet aranıyor…');
       let r = null;
-      try { r = await BookApi.turkish(b, { googleApiKey: S().settings.googleApiKey }); } catch (e) { r = null; }
+      try { r = await BookApi.turkish(b, { googleApiKey: googleKey() }); } catch (e) { r = null; }
       const cur = S().books[id];
       if (!cur) return;
       const patch = {};
@@ -977,9 +977,14 @@
    * Kitap arama ve ekleme
    * ======================================================= */
 
+  // Uygulamanın ortak Google Books anahtarı: herkes bunu kullanır. Profil → Gelişmiş'e kendi anahtarını giren onu kullanır.
+  // Tarayıcıda çalışan her anahtar gibi görünür durumdadır; Google Cloud'da yalnızca bu siteye ve Books API'ye kısıtlanmalıdır.
+  const SHARED_GOOGLE_KEY = 'AIzaSyBjJNK2oyeDK1HadYvizY2nX3YhIyAGkGM';
+  function googleKey() { return S().settings.googleApiKey || SHARED_GOOGLE_KEY; }
+
   /** Google Books anahtarsız isteklere cevap vermiyorsa (kota) sonuçların altında açıklama. */
   function googleNote() {
-    if (S().settings.googleApiKey || !BookApi.googleLimited()) return null;
+    if (googleKey() || !BookApi.googleLimited()) return null;
     return h('p', { class: 'search-note' },
       'Google Books şu an anahtarsız isteklere cevap vermiyor; sonuçlar yalnızca Open Library\'den. ',
       'Türkçe baskıları ve arka kapak yazılarını daha iyi bulmak için ',
@@ -1057,7 +1062,7 @@
       const loadingText = typedLink ? (typedLink.url ? 'Amazon linkindeki kitap bulunuyor…' : 'ISBN ile aranıyor…') : 'Kitap aranıyor…';
       results.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), loadingText));
       try {
-        const res = await BookApi.search(t, a, { googleApiKey: S().settings.googleApiKey, signal: my.signal });
+        const res = await BookApi.search(t, a, { googleApiKey: googleKey(), signal: my.signal });
         if (my.signal.aborted) return;
         const items = res.items;
         if (res.exact && items.length === 1) {
@@ -1101,7 +1106,7 @@
       }
       $$('.result', results).forEach((r) => { r.disabled = true; });
       if (btn) btn.classList.add('is-loading');
-      const full = await BookApi.details(c, { googleApiKey: S().settings.googleApiKey });
+      const full = await BookApi.details(c, { googleApiKey: googleKey() });
       const data = Object.assign({}, full);
       if (priceIn) {
         data.price = priceIn.value !== '' ? { amount: Number(priceIn.value), currency: 'TRY' } : (full.price && full.price.currency === 'TRY' ? full.price : null);
@@ -1208,7 +1213,7 @@
     // bulunan bir sonucu forma uygula: boş alanlar doldurulur, kapak değişir
     async function applyCandidate(cand, btn, linkMode) {
       if (btn) btn.classList.add('is-loading');
-      const full = cand.partial ? cand : await BookApi.details(cand, { googleApiKey: S().settings.googleApiKey });
+      const full = cand.partial ? cand : await BookApi.details(cand, { googleApiKey: googleKey() });
       if (linkMode || !f.title.value.trim()) f.title.value = full.title || (linkMode ? '' : f.title.value);
       if (!f.author.value.trim()) f.author.value = full.author || '';
       // boş ya da Türkçe olmayan tür/özet, bulunan Türkçesiyle değişir
@@ -1235,7 +1240,7 @@
       const linkMode = !!BookApi.parseBookLink(t);
       found.replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), linkMode ? 'Linkteki kitap bulunuyor…' : 'İnternette aranıyor…'));
       try {
-        const res = await BookApi.search(t, f.author.value.trim(), { googleApiKey: S().settings.googleApiKey });
+        const res = await BookApi.search(t, f.author.value.trim(), { googleApiKey: googleKey() });
         const items = res.items;
         if (res.exact && items.length === 1) { await applyCandidate(items[0], null, true); return; }
         if (!items.length) { found.replaceChildren(h('p', { class: 'muted' }, 'Sonuç bulunamadı.')); return; }
@@ -1459,15 +1464,10 @@
       h('details', { class: 'advanced' },
         h('summary', {}, 'Gelişmiş'),
         h('div', { class: 'field' },
-          h('label', { for: 'pKey' }, 'Google Books API anahtarı (isteğe bağlı, ücretsiz)'),
+          h('label', { for: 'pKey' }, 'Kendi Google Books anahtarın (isteğe bağlı)'),
           keyIn,
-          h('p', { class: 'help' }, 'Kitaplar Google Books ve Open Library\'de aranır. Google, anahtarsız isteklere çoğu zaman cevap vermiyor; '
-            + 'o zaman Türkçe baskılar ve arka kapak yazıları eksik kalır. Kendi anahtarınla Google düzenli olarak cevap verir. Anahtar yalnızca bu cihazda saklanır.'),
-          h('ol', { class: 'key-steps' },
-            h('li', {}, 'Bilgisayardan console.cloud.google.com adresine Google hesabınla gir ve yeni bir proje oluştur.'),
-            h('li', {}, '"API\'ler ve Hizmetler → Kitaplık" bölümünde "Books API"yi bul ve Etkinleştir\'e bas.'),
-            h('li', {}, '"Kimlik Bilgileri → Kimlik bilgisi oluştur → API anahtarı" ile anahtar oluştur.'),
-            h('li', {}, '"AIza…" ile başlayan anahtarı kopyala, yukarıdaki kutuya yapıştır ve Kaydet\'e bas.'))),
+          h('p', { class: 'help' }, 'Uygulama kitap aramak için ortak bir Google Books anahtarı kullanıyor; bir şey girmene gerek yok. '
+            + 'Ortak anahtarın günlük sınırı dolarsa buraya kendi anahtarını girebilirsin; yalnızca bu cihazda saklanır.')),
         h('button', { type: 'button', class: 'btn btn-ghost-danger', onclick: resetAll }, icon('reset'), 'Tüm verileri sıfırla')));
 
     const m = openModal({

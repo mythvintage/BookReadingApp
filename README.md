@@ -71,16 +71,11 @@ Uygulamanın dili Türkçedir; yabancı dilde özet ya da tür gösterilmez.
   5. Türkçesi bulunamazsa özet boş kalır; "Düzenle"den kendin yazabilirsin.
 - Daha önce eklenmiş ve özeti Türkçe olmayan kitaplarda özetin altında **Türkçe özet bul** düğmesi çıkar.
 
-### Google Books anahtarı (önerilir)
+### Google Books anahtarı
 
-Google Books, anahtarsız isteklere çoğu zaman "kota doldu" diye cevap vermiyor. O zaman sonuçlar yalnızca Open Library'den gelir; orada Türkçe baskılar ve Türkçe arka kapak yazıları azdır. Kendi ücretsiz anahtarınla Google düzenli cevap verir:
+Uygulamada herkesin kullandığı ortak bir Google Books anahtarı vardır (`js/app.js` içinde `SHARED_GOOGLE_KEY`); kullanıcıların bir şey yapmasına gerek yoktur. Anahtar Google Cloud'da yalnızca `https://mythvintage.github.io/*` adresine kısıtlıdır, bu yüzden başka bir sitede ya da `localhost`'ta çalışmaz (o zaman arama Open Library ile devam eder).
 
-1. Bilgisayardan [console.cloud.google.com](https://console.cloud.google.com) adresine Google hesabınla gir, yeni bir proje oluştur.
-2. *API'ler ve Hizmetler → Kitaplık* bölümünde **Books API**'yi bul, **Etkinleştir**'e bas.
-3. *Kimlik Bilgileri → Kimlik bilgisi oluştur → API anahtarı* ile anahtar oluştur.
-4. `AIza…` ile başlayan anahtarı uygulamada **Profil → Gelişmiş** bölümüne yapıştır, **Kaydet**'e bas.
-
-Anahtar yalnızca o cihazdaki tarayıcıda saklanır, depoya yazılmaz.
+Ortak anahtarın günlük sınırı dolarsa herkes **Profil → Gelişmiş** bölümüne kendi anahtarını girebilir; girilen anahtar yalnızca o cihazda saklanır ve ortak anahtarın yerine kullanılır.
 
 ### Neden Amazon sayfası okunmuyor, neden "Google'da arar gibi" aranmıyor?
 
