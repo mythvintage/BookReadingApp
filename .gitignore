@@ -14,3 +14,4 @@ android/keystore.properties
 !indir/KitapKosesi.apk
 ios/*.xcodeproj/
 ios/build/
+ios/*.ipa
