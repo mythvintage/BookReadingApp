@@ -1353,6 +1353,11 @@
     store.flush();
     const name = `kitap-kosesi-yedek-${localDateStamp()}.json`;
     // Android uygulamasında (WebView) tarayıcı indirmesi çalışmaz; dosyayı uygulama kaydeder
+    // iOS uygulamasında dosya paylaş menüsüyle verilir ("Dosyalar'a Kaydet")
+    if (window.IOSBridge && typeof window.IOSBridge.saveFile === 'function') {
+      window.IOSBridge.saveFile(name, Core.exportSave(S()));
+      return;
+    }
     if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function') {
       const ok = window.AndroidBridge.saveFile(name, Core.exportSave(S()));
       toast(ok ? 'Yedek dosyası telefonun İndirilenler klasörüne kaydedildi.' : 'Yedek dosyası kaydedilemedi.', ok ? {} : { kind: 'error' });

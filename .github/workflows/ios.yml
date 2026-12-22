@@ -1,0 +1,49 @@
+name: iOS IPA
+
+on:
+  push:
+    branches: [claude/optimistic-keller-10k5eo]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode projesini oluştur
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Derle (imzasız)
+        run: |
+          xcodebuild -project ios/KitapKosesi.xcodeproj -scheme KitapKosesi \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: IPA paketle
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/KitapKosesi.app Payload/
+          zip -qry KitapKosesi.ipa Payload
+          ls -la KitapKosesi.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KitapKosesi-ipa
+          path: KitapKosesi.ipa
+
+      - name: IPA'yı siteye koy (indir/KitapKosesi.ipa)
+        run: |
+          mkdir -p indir && cp KitapKosesi.ipa indir/KitapKosesi.ipa
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f indir/KitapKosesi.ipa
+          git commit -m "iOS IPA derlendi (${GITHUB_SHA::7})" || exit 0
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done

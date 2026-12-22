@@ -12,3 +12,5 @@ android/keystore.properties
 *.apk
 
 !indir/KitapKosesi.apk
+ios/*.xcodeproj/
+ios/build/
