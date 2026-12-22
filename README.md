@@ -116,6 +116,16 @@ gradle assembleRelease      # çıktı: app/build/outputs/apk/release/app-releas
 
 Güncelleme APK'larının telefona üstüne kurulabilmesi için hep **aynı imza anahtarıyla** imzalanması gerekir; anahtar dosyasını kaybetme. Yeni sürümde `app/build.gradle` içindeki `versionCode`'u bir artır.
 
+## iOS uygulaması (IPA)
+
+`ios/` klasöründe Swift ile yazılmış iOS kabuğu var (Android'deki gibi yayındaki siteyi tam ekran açar; yedek dosyası paylaş menüsüyle "Dosyalar'a Kaydet" ile verilir). Xcode projesi `ios/project.yml` dosyasından [XcodeGen](https://github.com/yonaskolb/XcodeGen) ile üretilir.
+
+`ios/` değiştiğinde GitHub Actions (`.github/workflows/ios.yml`) macOS makinesinde **imzasız** IPA derler ve `indir/KitapKosesi.ipa` olarak siteye koyar: https://mythvintage.github.io/BookReadingApp/indir/KitapKosesi.ipa
+
+İmzasız IPA iPhone'a doğrudan kurulmaz; Apple Kimliği ile imzalayan bir araçla (Sideloadly, AltStore) kurulur. Ücretsiz Apple Kimliğiyle imza 7 gün geçerlidir; ücretli Apple Developer hesabıyla (yıllık 99 $) 1 yıl, TestFlight ya da App Store yoluyla da dağıtılabilir.
+
+Mac'te derlemek için: `brew install xcodegen && cd ios && xcodegen generate && open KitapKosesi.xcodeproj`, sonra Xcode'da *Signing & Capabilities* bölümünden kendi takımını seçip iPhone'a çalıştır.
+
 ## Proje yapısı
 
 ```
@@ -129,6 +139,7 @@ js/art.js             berjer, lamba, sehpa çizimleri ve ikonlar (SVG)
 js/app.js             arayüz
 sw.js                 çevrimdışı çalışma
 android/              Android uygulaması (WebView kabuğu)
+ios/                  iOS uygulaması (Swift, WKWebView kabuğu)
 tests/                kural, kayıt ve arama testleri
 ```
 
