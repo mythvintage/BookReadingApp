@@ -10,3 +10,5 @@ android/keystore.properties
 *.jks
 *.keystore
 *.apk
+
+!indir/KitapKosesi.apk
