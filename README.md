@@ -103,7 +103,7 @@ python3 -m http.server 8080
 - İlk açılıştan sonra internetsiz de açılır. Kayıtlar telefonda, uygulamanın kendi deposunda tutulur (tarayıcıdaki kayıttan ayrıdır; taşımak için Profil → Yedeği indir / Yedekten yükle).
 - "Yedeği indir" dosyayı telefonun **İndirilenler** klasörüne kaydeder.
 
-Kurulum: APK'yı telefona indir, açınca Android "bilinmeyen kaynaklardan yükleme" izni ister; o izni verip yükle.
+Kurulum: APK'yı telefondan https://mythvintage.github.io/BookReadingApp/indir/KitapKosesi.apk adresinden indir; açınca Android "bilinmeyen kaynaklardan yükleme" izni ister; o izni verip yükle.
 
 Derleme (Android SDK ve JDK 17 gerekir):
 
