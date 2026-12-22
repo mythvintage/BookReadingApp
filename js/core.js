@@ -338,6 +338,13 @@
     return { completed: false, firstTime: false, book: b };
   }
 
+  /** Kitaplıktaki durum: 'read' (bitti), 'ongoing' (yarıda: ilerlemesi var), 'unread' (hiç başlanmadı). */
+  function shelfStatus(b) {
+    if (!b) return 'unread';
+    if (b.finished) return 'read';
+    return b.currentPage > 0 ? 'ongoing' : 'unread';
+  }
+
   /** Kitaplıkta okundu / okunmadı işareti. Okundu işaretlenen kitap berjerdeyse kitaplığa kalkar. */
   function setRead(state, id, read) {
     const b = getBook(state, id);
@@ -391,6 +398,6 @@
     SAVE_VERSION, APP_ID, FIRST_LEVEL_XP, FIRST_STEP, STEP_GROWTH, XP_PER_PAGE, FINISH_BONUS, MAX_PAGES,
     xpForLevel, levelInfo, makeBook, bookXp, progressOf, createState, normalizeState, locationOf,
     totalXp, stats, addBook, buyBook, startReading, returnCurrentToShelf, setCurrentPage, setRead,
-    updateBook, deleteBook, exportSave, importSave, normalizePrice, isSafeImageUrl,
+    updateBook, deleteBook, exportSave, importSave, normalizePrice, isSafeImageUrl, shelfStatus,
   };
 });

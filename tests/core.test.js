@@ -169,3 +169,9 @@ test('bozuk veri düzeltilir: yetim kitaplar kitaplığa, tekrarlar ve geçersiz
   assert.equal(s.books.x.currentPage, 10);
   assert.deepEqual(s.books.x.covers, ['https://ok/c.jpg']);
 });
+
+test('kitaplık durumu: okundu, devam ediyor, okunmadı', () => {
+  assert.equal(Core.shelfStatus(Core.makeBook({ title: 'A', pageCount: 100 })), 'unread');
+  assert.equal(Core.shelfStatus(Core.makeBook({ title: 'A', pageCount: 100, currentPage: 30 })), 'ongoing');
+  assert.equal(Core.shelfStatus(Core.makeBook({ title: 'A', pageCount: 100, currentPage: 30, finished: true })), 'read');
+});

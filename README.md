@@ -10,7 +10,7 @@ Okuduğun kitabı, ilerlemeni ve okumak istediklerini takip eden; okudukça sevi
 
 | Sekme | Ne yapar |
 | --- | --- |
-| **Bookshelf** (sol) | Kitaplığındaki kitaplar rafta durur. Her kitabın altındaki etikette **Okundu / Okunmadı** yazar; etikete dokunarak işaretlersin. Yarım kalan kitaplarda ilerleme yüzdesi görünür. Bir kitabı tutup arkadaki **berjere sürüklersen** kitap Ana Sayfa'ya geçer ve "okunuyor" olur; berjerdeki eski kitap ilerlemesiyle birlikte rafa "okunmadı" olarak döner. |
+| **Bookshelf** (sol) | Kitaplığındaki kitaplar rafta durur. Her kitabın altındaki etikette durumu yazar: **Okundu**, **Devam ediyor** (yarım kalmış, ilerlemesi olan) ya da **Okunmadı**; etikete dokunarak okundu/okunmadı işaretlersin. Devam eden kitaplarda ilerleme yüzdesi görünür; üstteki filtrelerle üç durumu ayrı ayrı listeleyebilirsin. Bir kitabı tutup arkadaki **berjere sürüklersen** kitap Ana Sayfa'ya geçer ve "okunuyor" olur; berjerdeki eski kitap ilerlemesiyle birlikte rafa döner (ilerlemesi varsa "devam ediyor" olarak). |
 | **Ana Sayfa** (orta) | Berjerde şu an okunan kitap: orijinal kapağı, adı, yazarı, türü ve arka kapak özeti. **Kaldığın sayfayı** girersin; ilerleme yüzdesi sayfa sayısına göre hesaplanır. Son sayfaya gelince kitap biter, rafa "Okundu" olarak kalkar. |
 | **Wishlist** (sağ) | Henüz kitaplığında olmayan, okumak istediğin kitaplar. Kitap adı ve yazarını yazarsın ya da Amazon linkini yapıştırırsın; kapağı ve bilgileri bulunur, kitap **fiyat etiketiyle** kitapçı rafına konur. **BUY**'a basınca kitap buradan kalkar ve Bookshelf'e taşınır. |
 
@@ -73,9 +73,7 @@ Uygulamanın dili Türkçedir; yabancı dilde özet ya da tür gösterilmez.
 
 ### Google Books anahtarı
 
-Uygulamada herkesin kullandığı ortak bir Google Books anahtarı vardır (`js/app.js` içinde `SHARED_GOOGLE_KEY`); kullanıcıların bir şey yapmasına gerek yoktur. Anahtar Google Cloud'da yalnızca `https://mythvintage.github.io/*` adresine kısıtlıdır, bu yüzden başka bir sitede ya da `localhost`'ta çalışmaz (o zaman arama Open Library ile devam eder).
-
-Ortak anahtarın günlük sınırı dolarsa herkes **Profil → Gelişmiş** bölümüne kendi anahtarını girebilir; girilen anahtar yalnızca o cihazda saklanır ve ortak anahtarın yerine kullanılır.
+Uygulamada herkesin kullandığı sabit bir Google Books anahtarı vardır (`js/app.js` içinde `GOOGLE_BOOKS_KEY`); kullanıcıya anahtar sorulmaz. Anahtar Google Cloud'da yalnızca `https://mythvintage.github.io/*` adresine kısıtlıdır; başka bir sitede ya da `localhost`'ta çalışmaz (o zaman arama Open Library ile devam eder). Kota yetmezse Google Cloud'da *Books API → Kotalar* bölümünden artış istenir.
 
 ### Neden Amazon sayfası okunmuyor, neden "Google'da arar gibi" aranmıyor?
 

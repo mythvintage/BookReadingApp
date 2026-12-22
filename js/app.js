@@ -438,7 +438,8 @@
     const cached = shelfCache.get(b.id);
     if (cached && cached.sig === sig) return cached.el;
 
-    const label = b.finished ? 'okundu' : pct > 0 ? `okunmadı, yüzde ${pct} okundu` : 'okunmadı';
+    const status = Core.shelfStatus(b);
+    const label = status === 'read' ? 'okundu' : status === 'ongoing' ? `devam ediyor, yüzde ${pct} okundu` : 'okunmadı';
     const bookBtn = h('button', {
       type: 'button', class: 'shelf-book', 'data-id': b.id,
       title: b.title + (b.author ? ' — ' + b.author : ''),
@@ -447,17 +448,18 @@
     },
     coverEl(b),
     b.finished ? h('span', { class: 'ribbon', title: 'Okundu' }, icon('check')) : null,
-    !b.finished && pct > 0 ? h('span', { class: 'pct-chip' }, `%${pct}`) : null,
-    !b.finished && pct > 0 ? h('span', { class: 'mini-progress' }, h('span', { style: `width:${pct}%` })) : null);
+    status === 'ongoing' && pct > 0 ? h('span', { class: 'pct-chip' }, `%${pct}`) : null,
+    status === 'ongoing' && pct > 0 ? h('span', { class: 'mini-progress' }, h('span', { style: `width:${pct}%` })) : null);
 
+    const STATUS_TEXT = { read: 'Okundu', ongoing: 'Devam ediyor', unread: 'Okunmadı' };
     const toggle = h('button', {
       type: 'button',
-      class: 'shelf-label ' + (b.finished ? 'is-read' : 'is-unread'),
+      class: 'shelf-label is-' + status,
       'aria-pressed': b.finished ? 'true' : 'false',
       title: b.finished ? 'Okunmadı olarak işaretle' : 'Okundu olarak işaretle',
-      'aria-label': `${b.title}: ${b.finished ? 'okundu. Okunmadı yapmak için dokun' : 'okunmadı. Okundu yapmak için dokun'}`,
+      'aria-label': `${b.title}: ${STATUS_TEXT[status].toLocaleLowerCase('tr')}. ${b.finished ? 'Okunmadı' : 'Okundu'} yapmak için dokun`,
       onclick: () => toggleRead(b.id),
-    }, b.finished ? icon('check') : null, b.finished ? 'Okundu' : 'Okunmadı');
+    }, status === 'read' ? icon('check') : null, STATUS_TEXT[status]);
 
     const el = h('div', { class: 'shelf-slot', 'data-id': b.id }, bookBtn, toggle);
     shelfCache.set(b.id, { sig, el });
@@ -467,11 +469,14 @@
   function renderShelf() {
     const s = S();
     const all = s.shelf.map((id) => s.books[id]).filter(Boolean);
-    const read = all.filter((b) => b.finished).length;
-    const list = all.filter((b) => shelfFilter === 'all' || (shelfFilter === 'read') === b.finished);
+    const count = { read: 0, ongoing: 0, unread: 0 };
+    for (const b of all) count[Core.shelfStatus(b)] += 1;
+    const list = all.filter((b) => shelfFilter === 'all' || Core.shelfStatus(b) === shelfFilter);
     const current = s.currentId ? s.books[s.currentId] : null;
 
-    const parts = [`${all.length + (current ? 1 : 0)} kitap`, `${read} okundu`, `${all.length - read} okunmadı`];
+    const parts = [`${all.length + (current ? 1 : 0)} kitap`, `${count.read} okundu`];
+    if (count.ongoing) parts.push(`${count.ongoing} devam ediyor`);
+    parts.push(`${count.unread} okunmadı`);
     $('#shelfStats').textContent = parts.join(' · ') + (current ? ' · 1 berjerde' : '');
 
     const slots = list.map(shelfSlot);
@@ -487,8 +492,13 @@
 
     let hint = '';
     if (!all.length && !current) hint = 'Kitaplığın şimdilik boş. "Kitap ekle" ile sahip olduğun kitapları ekleyebilir ya da Wishlist\'teki kitapları BUY ile buraya taşıyabilirsin.';
-    else if (!list.length) hint = shelfFilter === 'read' ? 'Henüz okundu olarak işaretlenmiş kitap yok.' : 'Okunmamış kitap kalmadı. Harika!';
-    else hint = 'İpucu: Kitabın altındaki etikete dokunarak okundu / okunmadı olarak işaretleyebilirsin.';
+    else if (!list.length) {
+      hint = {
+        read: 'Henüz okundu olarak işaretlenmiş kitap yok.',
+        ongoing: 'Yarım bıraktığın kitap yok. Berjerdeki kitap Ana Sayfa\'da.',
+        unread: 'Hiç başlanmamış kitap kalmadı. Harika!',
+      }[shelfFilter];
+    } else hint = 'İpucu: Yarım kalan kitaplar "Devam ediyor" olarak görünür. Etikete dokunarak kitabı okundu / okunmadı olarak işaretleyebilirsin.';
     $('#shelfHint').textContent = hint;
 
     setCover($('#dockSeatBook'), current);
@@ -917,7 +927,8 @@
     if (!b) return;
     const where = Core.locationOf(s, id);
     const pct = Core.progressOf(b);
-    const status = where === 'reading' ? 'Okunuyor' : where === 'wishlist' ? 'Okumak istiyorum' : b.finished ? 'Okundu' : 'Okunmadı';
+    const shelfSt = Core.shelfStatus(b);
+    const status = where === 'reading' ? 'Okunuyor' : where === 'wishlist' ? 'Okumak istiyorum' : shelfSt === 'read' ? 'Okundu' : shelfSt === 'ongoing' ? 'Devam ediyor' : 'Okunmadı';
 
     const body = h('div', { class: 'detail' },
       h('div', { class: 'detail-top' },
@@ -977,20 +988,10 @@
    * Kitap arama ve ekleme
    * ======================================================= */
 
-  // Uygulamanın ortak Google Books anahtarı: herkes bunu kullanır. Profil → Gelişmiş'e kendi anahtarını giren onu kullanır.
-  // Tarayıcıda çalışan her anahtar gibi görünür durumdadır; Google Cloud'da yalnızca bu siteye ve Books API'ye kısıtlanmalıdır.
-  const SHARED_GOOGLE_KEY = 'AIzaSyBjJNK2oyeDK1HadYvizY2nX3YhIyAGkGM';
-  function googleKey() { return S().settings.googleApiKey || SHARED_GOOGLE_KEY; }
-
-  /** Google Books anahtarsız isteklere cevap vermiyorsa (kota) sonuçların altında açıklama. */
-  function googleNote() {
-    if (googleKey() || !BookApi.googleLimited()) return null;
-    return h('p', { class: 'search-note' },
-      'Google Books şu an anahtarsız isteklere cevap vermiyor; sonuçlar yalnızca Open Library\'den. ',
-      'Türkçe baskıları ve arka kapak yazılarını daha iyi bulmak için ',
-      h('strong', {}, 'Profil → Gelişmiş'),
-      ' bölümünden ücretsiz bir Google anahtarı ekleyebilirsin.');
-  }
+  // Uygulamanın Google Books anahtarı (herkes bunu kullanır; kullanıcıya anahtar sorulmaz).
+  // Tarayıcıda çalışan her anahtar gibi görünür durumdadır; Google Cloud'da yalnızca bu siteye ve Books API'ye kısıtlıdır.
+  const GOOGLE_BOOKS_KEY = 'AIzaSyBjJNK2oyeDK1HadYvizY2nX3YhIyAGkGM';
+  function googleKey() { return GOOGLE_BOOKS_KEY; }
 
   function sourceLabel(c) {
     if (c.fromLink) {
@@ -1077,7 +1078,7 @@
             h('p', {}, res.link
               ? 'Bu linkteki kitabı bulamadık. Bilgileri elle girebilirsin.'
               : 'Bu isimle bir kitap bulamadık. Yazımı kontrol edebilir, sadece kitap adıyla arayabilir ya da bilgileri elle girebilirsin.'),
-            manualBtn()), googleNote());
+            manualBtn()));
           return;
         }
         let head = 'Hangisi? Doğru baskıyı seç:';
@@ -1088,8 +1089,7 @@
         }
         results.replaceChildren(
           h('p', { class: 'results-head' }, head),
-          h('ul', { class: 'result-list' }, items.map((c) => candidateRow(c, pick))),
-          googleNote());
+          h('ul', { class: 'result-list' }, items.map((c) => candidateRow(c, pick))));
       } catch (e) {
         if (my.signal.aborted) return;
         results.replaceChildren(h('div', { class: 'no-results' },
@@ -1367,7 +1367,6 @@
     let avatar = s.profile.avatar;
 
     const nameIn = h('input', { id: 'pName', type: 'text', value: s.profile.name, maxlength: '40', placeholder: 'Adın' });
-    const keyIn = h('input', { id: 'pKey', type: 'text', value: s.settings.googleApiKey, placeholder: 'AIza…', autocomplete: 'off', spellcheck: 'false' });
     const avatarFile = h('input', { id: 'pAvatarFile', type: 'file', accept: 'image/*', class: 'visually-hidden' });
     const importFile = h('input', { id: 'pImport', type: 'file', accept: 'application/json,.json', class: 'visually-hidden' });
     const av = h('div', { class: 'avatar avatar-lg' });
@@ -1463,11 +1462,6 @@
 
       h('details', { class: 'advanced' },
         h('summary', {}, 'Gelişmiş'),
-        h('div', { class: 'field' },
-          h('label', { for: 'pKey' }, 'Kendi Google Books anahtarın (isteğe bağlı)'),
-          keyIn,
-          h('p', { class: 'help' }, 'Uygulama kitap aramak için ortak bir Google Books anahtarı kullanıyor; bir şey girmene gerek yok. '
-            + 'Ortak anahtarın günlük sınırı dolarsa buraya kendi anahtarını girebilirsin; yalnızca bu cihazda saklanır.')),
         h('button', { type: 'button', class: 'btn btn-ghost-danger', onclick: resetAll }, icon('reset'), 'Tüm verileri sıfırla')));
 
     const m = openModal({
@@ -1483,7 +1477,6 @@
               st.profile.name = nameIn.value.trim().slice(0, 40);
               st.profile.color = color;
               st.profile.avatar = avatar;
-              st.settings.googleApiKey = keyIn.value.trim().slice(0, 100);
             });
             m.close();
             toast('Profil kaydedildi.');

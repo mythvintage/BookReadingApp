@@ -337,7 +337,10 @@ input:focus, textarea:focus { outline: none; border-color: #2f7d6a; box-shadow: 
 .view-head .btn { flex: none; white-space: nowrap; }
 .view-head h2 { font: 700 30px/1.05 var(--font-display); color: var(--cream); }
 .sub { color: rgba(246, 239, 228, .72); font-size: 14px; font-weight: 600; margin-top: 4px; }
-.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.filters { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 16px; padding-bottom: 2px; }
+.filters::-webkit-scrollbar { display: none; }
+.filters .chip { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 420px) { .filters .chip { padding-left: 10px; padding-right: 10px; font-size: 13px; min-height: 34px; } }
 .hint { margin-top: 14px; font-size: 14px; color: rgba(246, 239, 228, .65); }
 
 /* berjer köşesi (bırakma alanı) */
@@ -503,6 +506,8 @@ body.is-dragging .drop-label { opacity: 1; transform: none; }
 .shelf-label .icon { width: 14px; height: 14px; stroke-width: 3; }
 .shelf-label.is-unread { background: #f3ead6; color: #5a4628; }
 .shelf-label.is-read { background: #e3f2e8; color: #1d5c3c; border-color: #6fae86; }
+.shelf-label { white-space: nowrap; }
+.shelf-label.is-ongoing { background: #fff0c9; color: #7a4f05; border-color: #e0a63a; padding: 2px 5px; font-size: 11px; letter-spacing: 0; }
 .shelf-label:hover { transform: translateY(-1px); }
 .shelf-label.is-ghost { visibility: hidden; }
 .shelf-slot.is-celebrate .shelf-book { animation: pop .6s var(--ease); }
