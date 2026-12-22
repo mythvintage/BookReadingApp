@@ -94,6 +94,28 @@ python3 -m http.server 8080
 
 `index.html` dosyasını doğrudan çift tıklayarak da açabilirsin; bu durumda çevrimdışı çalışma ve "ana ekrana ekle" devre dışı kalır, gerisi çalışır.
 
+## Android uygulaması (APK)
+
+`android/` klasöründe uygulamanın Android kabuğu var: yayındaki siteyi (`https://mythvintage.github.io/BookReadingApp/`) tam ekran açan küçük bir uygulama. Böylece:
+
+- Site güncellendikçe uygulama da kendiliğinden güncellenir; yeni APK gerekmez (yalnızca Android tarafı değişirse gerekir).
+- Google Books anahtarı çalışır (anahtar bu adrese kısıtlı).
+- İlk açılıştan sonra internetsiz de açılır. Kayıtlar telefonda, uygulamanın kendi deposunda tutulur (tarayıcıdaki kayıttan ayrıdır; taşımak için Profil → Yedeği indir / Yedekten yükle).
+- "Yedeği indir" dosyayı telefonun **İndirilenler** klasörüne kaydeder.
+
+Kurulum: APK'yı telefona indir, açınca Android "bilinmeyen kaynaklardan yükleme" izni ister; o izni verip yükle.
+
+Derleme (Android SDK ve JDK 17 gerekir):
+
+```bash
+cd android
+echo "sdk.dir=/android/sdk/yolu" > local.properties
+# imza bilgileri: keystore.properties (storeFile, storePassword, keyAlias, keyPassword) — depoya eklenmez
+gradle assembleRelease      # çıktı: app/build/outputs/apk/release/app-release.apk
+```
+
+Güncelleme APK'larının telefona üstüne kurulabilmesi için hep **aynı imza anahtarıyla** imzalanması gerekir; anahtar dosyasını kaybetme. Yeni sürümde `app/build.gradle` içindeki `versionCode`'u bir artır.
+
 ## Proje yapısı
 
 ```
@@ -106,6 +128,7 @@ js/drag.js            fare ve dokunmatik sürükle-bırak
 js/art.js             berjer, lamba, sehpa çizimleri ve ikonlar (SVG)
 js/app.js             arayüz
 sw.js                 çevrimdışı çalışma
+android/              Android uygulaması (WebView kabuğu)
 tests/                kural, kayıt ve arama testleri
 ```
 

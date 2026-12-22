@@ -1351,8 +1351,15 @@
 
   function downloadBackup() {
     store.flush();
+    const name = `kitap-kosesi-yedek-${localDateStamp()}.json`;
+    // Android uygulamasında (WebView) tarayıcı indirmesi çalışmaz; dosyayı uygulama kaydeder
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function') {
+      const ok = window.AndroidBridge.saveFile(name, Core.exportSave(S()));
+      toast(ok ? 'Yedek dosyası telefonun İndirilenler klasörüne kaydedildi.' : 'Yedek dosyası kaydedilemedi.', ok ? {} : { kind: 'error' });
+      return;
+    }
     const blob = new Blob([Core.exportSave(S())], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: `kitap-kosesi-yedek-${localDateStamp()}.json` });
+    const a = h('a', { href: URL.createObjectURL(blob), download: name });
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

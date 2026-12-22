@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+// İmza bilgileri depoya yazılmaz: android/keystore.properties dosyasından ya da ortam değişkenlerinden okunur.
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore.properties')
+if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+def ks = { String k -> ksProps.getProperty(k) ?: System.getenv('KK_' + k.toUpperCase()) }
+
+android {
+    namespace 'com.kitapkosesi.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kitapkosesi.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (ks('storeFile')) {
+                storeFile file(ks('storeFile'))
+                storePassword ks('storePassword')
+                keyAlias ks('keyAlias')
+                keyPassword ks('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks('storeFile') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -4,7 +4,7 @@
  * Kitap kapakları görüldükçe önbelleğe alınır. Kitap araması her zaman internetten yapılır.
  * Not: Kayıtların kendisi burada değil, tarayıcının yerel deposunda (localStorage) tutulur.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const APP_CACHE = `kk-app-${VERSION}`;
 const COVER_CACHE = 'kk-covers';
 const FONT_CACHE = 'kk-fonts';
