@@ -524,6 +524,7 @@
     for (let i = 0; source.length < 21; i++) source.push('~' + i);
     source.forEach((id, i) => shelves[i % 3].push(id));
     const el = $('#miniBookcase');
+    if (!el) return; // oda artık çizim; mini kitaplık resmin içinde
     const sig = source.join(',');
     if (el.dataset.sig === sig) return;
     el.dataset.sig = sig;
@@ -1581,10 +1582,6 @@
 
   function init() {
     // statik çizimler
-    $$('.chair-art').forEach((el) => { el.innerHTML = Art.armchair(); });
-    $('#homeLamp').innerHTML = Art.floorLamp();
-    $('#dockLamp').innerHTML = Art.floorLamp();
-    $('#homeTable').innerHTML = Art.sideTable();
     $$('[data-icon]').forEach((el) => el.append(icon(el.dataset.icon)));
     $('#shelfAddBtn').append(icon('plus'), 'Kitap ekle');
     $('#wishSubmit').append(icon('search'), 'Ara ve rafa koy');

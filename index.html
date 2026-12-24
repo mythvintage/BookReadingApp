@@ -41,15 +41,16 @@
           <div class="view-scroll">
             <div class="shelf-layout">
               <aside class="armchair-dock" id="armchairDock" aria-label="Berjer">
-                <div class="dock-wall"></div>
-                <div class="dock-floor"></div>
-                <div class="dock-glow"></div>
-                <div class="dock-rug"></div>
-                <div class="dock-lamp" id="dockLamp"></div>
-                <div class="chair dock-chair" id="dropChair">
-                  <div class="chair-art"></div>
-                  <div class="seat-book" id="dockSeatBook"></div>
-                  <div class="drop-label">Bırak!</div>
+                <div class="stage stage-dock">
+                  <picture>
+                    <source media="(min-width: 960px)" srcset="img/sahne/berjer-dikey.webp">
+                    <img class="stage-img" src="img/sahne/berjer-genis.webp" alt="" draggable="false">
+                  </picture>
+                  <div class="chair dock-chair" id="dropChair">
+                    <div class="seat-book" id="dockSeatBook"></div>
+                    <div class="drop-label">Bırak!</div>
+                  </div>
+                  <div class="stage-occ" aria-hidden="true"></div>
                 </div>
                 <p class="dock-hint" id="dockHint"></p>
               </aside>
@@ -84,19 +85,13 @@
             <h2 class="visually-hidden" id="homeTitle">Ana Sayfa</h2>
             <div class="home-layout">
               <div class="room-scene" id="homeScene">
-                <div class="scene-wall"></div>
-                <div class="scene-window"><span class="moon"></span></div>
-                <div class="scene-frame"></div>
-                <div class="scene-bookcase" id="miniBookcase"></div>
-                <div class="scene-floor"></div>
-                <div class="scene-rug"></div>
-                <div class="scene-lamp-glow"></div>
-                <div class="scene-lamp" id="homeLamp"></div>
-                <div class="chair home-chair" id="homeChair">
-                  <div class="chair-art"></div>
-                  <div class="seat-book" id="homeSeatBook"></div>
+                <div class="stage stage-home">
+                  <img class="stage-img" src="img/sahne/oda.webp" alt="" draggable="false">
+                  <div class="chair home-chair" id="homeChair">
+                    <div class="seat-book" id="homeSeatBook"></div>
+                  </div>
+                  <div class="stage-occ" aria-hidden="true"></div>
                 </div>
-                <div class="scene-table" id="homeTable"></div>
               </div>
               <div class="reading-card" id="readingCard"></div>
             </div>
@@ -107,9 +102,9 @@
         <section class="view view-wish" id="view-wishlist" aria-labelledby="wishTitle">
           <div class="view-scroll">
             <div class="storefront">
-              <div class="awning" aria-hidden="true"></div>
+              <img class="store-art" src="img/sahne/kitapci.webp" alt="" width="1200" height="800" draggable="false">
               <div class="store-sign">
-                <h2 id="wishTitle">Kitapçı</h2>
+                <h2 id="wishTitle" class="visually-hidden">Kitapçı</h2>
                 <p>Okumak istediğin kitaplar</p>
               </div>
             </div>
