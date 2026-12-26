@@ -4,7 +4,7 @@
  * Kitap kapakları görüldükçe önbelleğe alınır. Kitap araması her zaman internetten yapılır.
  * Not: Kayıtların kendisi burada değil, tarayıcının yerel deposunda (localStorage) tutulur.
  */
-const VERSION = 'v8';
+const VERSION = 'v9';
 const APP_CACHE = `kk-app-${VERSION}`;
 const COVER_CACHE = 'kk-covers';
 const FONT_CACHE = 'kk-fonts';
@@ -23,6 +23,7 @@ const APP_FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'img/sahne/oda.webp',
+  'img/sahne/berjer.webp',
   'img/sahne/berjer-genis.webp',
   'img/sahne/berjer-dikey.webp',
   'img/sahne/kitapci.webp',

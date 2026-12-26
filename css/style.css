@@ -345,11 +345,11 @@ input:focus, textarea:focus { outline: none; border-color: #2f7d6a; box-shadow: 
 .hint { margin-top: 14px; font-size: 14px; color: rgba(246, 239, 228, .65); }
 
 /* =========================================================
- * Çizim sahneleri (img/sahne/*.webp, tek izometrik açıdan çizildi).
- * .stage resmi kutuyu "cover" gibi doldurur; berjer, kitap ve
- * öndeki kol aynı yüzdelik koordinatlarla resmin üstüne oturur.
+ * Çizim sahneleri (img/sahne/*.webp): önden, mürekkep konturlu çizimler.
+ * .stage arka planı kutuyu "cover" gibi doldurur; berjer ayrı bir
+ * katmandır (berjer.webp), kitap onun oturağına oturur.
  * ======================================================= */
-.scene-box, .room-scene, .armchair-dock { container-type: size; }
+.room-scene, .armchair-dock { container-type: size; }
 .stage {
   position: absolute;
   --sw: max(100cqw, calc(100cqh * var(--ar)));
@@ -359,22 +359,11 @@ input:focus, textarea:focus { outline: none; border-color: #2f7d6a; box-shadow: 
 }
 .stage-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
 .stage picture { display: contents; }
-.stage .chair { position: absolute; left: var(--ch-l); top: var(--ch-t); width: var(--ch-w); height: var(--ch-h); }
-/* öndeki kol: aynı resmin kolu kitabın üstüne yeniden çizilir */
-.stage-occ { position: absolute; inset: 0; background: var(--img) center / 100% 100% no-repeat; clip-path: var(--occ); pointer-events: none; z-index: 3; }
-.stage-home {
-  --ar: 1.0000; --img: url("../img/sahne/oda.webp"); --fx: 0.4751; --fy: 0.5378;
-  --ch-l: 23.89%; --ch-t: 25.37%; --ch-w: 47.23%; --ch-h: 56.83%;
-  --bk-l: 48.40%; --bk-b: 45.24%; --bk-w: 28.98%;
-  --occ: polygon(39.34% 58.10%, 59.84% 46.37%, 67.25% 50.44%, 66.70% 67.90%, 46.86% 80.31%, 39.68% 75.78%);
-}
-.stage-dock {
-  --ar: 2.4000; --img: url("../img/sahne/berjer-genis.webp"); --fx: 0.6725; --fy: 0.5159;
-  --ch-l: 50.50%; --ch-t: 4.30%; --ch-w: 33.50%; --ch-h: 94.57%;
-  --bk-l: 45.55%; --bk-b: 45.92%; --bk-w: 29.00%;
-  --occ: polygon(61.33% 87.84%, 62.05% 58.12%, 75.13% 38.51%, 80.90% 45.18%, 79.23% 74.30%, 66.83% 95.86%);
-}
-
+.stage .chair { position: absolute; left: var(--ch-l); bottom: var(--ch-b); width: var(--ch-w); aspect-ratio: 560 / 654; transform-origin: 50% 100%; }
+.chair-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.stage-home { --ar: 1; --fx: .5; --fy: .55; --ch-l: 30.41%; --ch-b: 5.14%; --ch-w: 40.54%; }
+/* telefonda geniş şerit: resim sağa yaslı, solda yazı */
+.stage-dock { --ar: 2.4; --ch-l: 56.82%; --ch-b: 6.54%; --ch-w: 30.11%; left: auto; right: 0; top: 0; height: 100%; width: auto; aspect-ratio: var(--ar); }
 
 /* berjer köşesi (bırakma alanı) */
 .armchair-dock {
@@ -386,8 +375,6 @@ input:focus, textarea:focus { outline: none; border-color: #2f7d6a; box-shadow: 
   border-bottom: 1px solid rgba(0, 0, 0, .35);
   box-shadow: 0 10px 18px -10px rgba(0, 0, 0, .7);
 }
-/* telefonda geniş şerit: resim sağa yaslı, solda yazı */
-.stage-dock { left: auto; right: 0; top: 0; height: 100%; width: auto; aspect-ratio: var(--ar); }
 .dock-hint {
   position: absolute; left: 16px; top: 22px; max-width: min(44%, 220px); z-index: 4;
   font-size: 14px; line-height: 1.4; color: rgba(246, 239, 228, .9);
@@ -405,26 +392,21 @@ input:focus, textarea:focus { outline: none; border-color: #2f7d6a; box-shadow: 
 }
 
 /* berjer (ortak) */
-.chair { transition: filter .3s; }
-.chair::before {
-  content: ''; position: absolute; inset: -8%; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 214, 130, .55), rgba(255, 214, 130, 0));
-  mix-blend-mode: screen; opacity: 0; transition: opacity .25s; pointer-events: none;
-}
+.chair { transition: transform .3s var(--ease), filter .3s; }
 .seat-book {
-  position: absolute; left: var(--bk-l); bottom: var(--bk-b);
-  width: var(--bk-w); aspect-ratio: 2 / 3;
+  position: absolute; left: 51%; bottom: 38%;
+  width: 31%; aspect-ratio: 2 / 3;
   transform: translateX(-50%) rotate(-4deg);
   transform-origin: bottom center;
   z-index: 2;
 }
 .seat-book:empty { display: none; }
-.seat-book .cover { box-shadow: 0 0 0 2px #35151a, 6px 8px 10px -4px rgba(53, 21, 26, .7); }
-.chair.is-bounce .seat-book { animation: bookHop .7s var(--ease); }
+.seat-book .cover { box-shadow: 0 0 0 2px #35151a, 0 10px 14px -4px rgba(53, 21, 26, .6); }
+.chair.is-bounce { animation: chairBounce .7s var(--ease); }
 
-body.is-dragging .dock-chair::before { opacity: .55; }
+body.is-dragging .dock-chair { transform: scale(1.05); filter: drop-shadow(0 0 16px rgba(255, 210, 122, .55)); }
 body.is-dragging .drop-label { opacity: 1; transform: translate(-50%, 0); }
-.dock-chair.drop-hover::before { opacity: 1; }
+.dock-chair.drop-hover { transform: scale(1.12) rotate(-1deg); filter: drop-shadow(0 0 26px rgba(255, 210, 122, .95)); }
 .dock-chair.drop-hover .drop-label { background: #fff; }
 
 /* kitaplık */
@@ -640,7 +622,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 }
 .view-wish .view-scroll > * { max-width: 1240px; margin-left: auto; margin-right: auto; }
 .storefront { position: relative; margin: -16px -16px 18px !important; max-width: none !important; padding: 10px 16px 0; text-align: center; }
-.store-art { display: block; width: min(84%, 400px); height: auto; margin: 0 auto; user-select: none; -webkit-user-drag: none; }
+.store-art { display: block; width: min(92%, 460px); height: auto; margin: 0 auto; user-select: none; -webkit-user-drag: none; }
 .store-sign { margin-top: -4px; }
 .store-sign p { font-size: 14px; color: rgba(246, 239, 228, .82); font-weight: 700; }
 
@@ -980,7 +962,6 @@ dialog.sheet.is-closing::backdrop { opacity: 0; transition: opacity .18s; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes steam { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: .6; } 100% { transform: translateY(-8px); opacity: 0; } }
 @keyframes chairBounce { 0% { transform: scale(1); } 30% { transform: scale(1.12, .92); } 60% { transform: scale(.96, 1.05); } 100% { transform: scale(1); } }
-@keyframes bookHop { 0% { transform: translateX(-50%) rotate(-4deg); } 30% { transform: translateX(-50%) translateY(-14%) rotate(2deg) scale(1.06); } 60% { transform: translateX(-50%) rotate(-6deg) scale(.98); } 100% { transform: translateX(-50%) rotate(-4deg); } }
 @keyframes chairBounceC { 0% { transform: translateX(-50%) scale(1); } 30% { transform: translateX(-50%) scale(1.08, .94); } 60% { transform: translateX(-50%) scale(.97, 1.04); } 100% { transform: translateX(-50%) scale(1); } }
 @keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes sheetOut { to { transform: translateY(30px); opacity: 0; } }
@@ -1026,12 +1007,7 @@ dialog.sheet.is-closing::backdrop { opacity: 0; transition: opacity .18s; }
     border: 1px solid rgba(255, 255, 255, .06);
   }
   .stage-dock { left: clamp(calc(100cqw - var(--sw)), calc(50cqw - var(--sw) * var(--fx)), 0px); right: auto; top: clamp(calc(100cqh - var(--sw) / var(--ar)), calc(50cqh - var(--sw) / var(--ar) * var(--fy)), 0px); width: var(--sw); height: calc(var(--sw) / var(--ar)); aspect-ratio: auto; }
-  .stage-dock {
-    --ar: 0.5385; --img: url("../img/sahne/berjer-dikey.webp"); --fx: 0.4697; --fy: 0.5409;
-    --ch-l: 11.42%; --ch-t: 30.93%; --ch-w: 71.10%; --ch-h: 46.32%;
-    --bk-l: 48.33%; --bk-b: 45.03%; --bk-w: 28.99%;
-    --occ: polygon(34.73% 57.68%, 65.59% 48.16%, 76.72% 51.47%, 76.03% 65.71%, 45.98% 75.69%, 35.13% 72.05%);
-  }
+  .stage-dock { --ar: .5366; --fx: .5; --fy: .6; --ch-l: 19.32%; --ch-b: 7.56%; --ch-w: 68.18%; }
   .dock-hint { left: 20px; right: 20px; top: 20px; max-width: none; font-size: 15px; text-align: center; }
   .drop-label { font-size: 15px; padding: 6px 14px; }
 
