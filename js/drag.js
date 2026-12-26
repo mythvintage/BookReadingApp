@@ -58,11 +58,18 @@
       const p = pending;
       clearTimeout(p.timer);
       p.item.classList.remove('is-pressing');
-      const source = p.item.querySelector('.cover') || p.item;
-      const rect = source.getBoundingClientRect();
-      const ghost = source.cloneNode(true);
+      let ghost, rect;
+      const made = opts.makeGhost ? opts.makeGhost(p.item) : null;
+      if (made) {
+        ghost = made.el;
+        rect = made.rect;
+      } else {
+        const source = p.item.querySelector('.cover') || p.item;
+        rect = source.getBoundingClientRect();
+        ghost = source.cloneNode(true);
+        ghost.removeAttribute('id');
+      }
       ghost.classList.add('drag-ghost');
-      ghost.removeAttribute('id');
       Object.assign(ghost.style, {
         position: 'fixed', left: rect.left + 'px', top: rect.top + 'px',
         width: rect.width + 'px', height: rect.height + 'px', margin: '0', zIndex: '9999', pointerEvents: 'none',
@@ -137,6 +144,7 @@
         g.style.transform = `translate(${tx}px, ${ty}px) rotate(0deg) scale(.35)`;
         g.style.opacity = '0';
       } else {
+        g.classList.add('is-returning');
         g.style.transform = 'translate(0px, 0px) rotate(0deg) scale(1)';
       }
       setTimeout(() => {

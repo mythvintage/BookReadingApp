@@ -432,38 +432,100 @@
   let shelfFilter = 'all';
   const shelfCache = new Map();
 
+  /** Sırt görünümü: kalınlık sayfa sayısından, boy ve süs kitaptan kitaba biraz değişir. */
+  function spineLook(b) {
+    const n = hashNum(b.title + '|' + b.author);
+    const pages = b.pageCount > 0 ? b.pageCount : 220;
+    const t = Math.min(0.44, 0.1 + pages * 0.00036);   // kalınlık / boy (100 sayfa ≈ ince, 900+ sayfa ≈ kalın)
+    const hf = 0.86 + (n % 15) / 100;                     // boy: rafın %86–100'ü
+    // yazı boyutu (raf yüksekliğine oranla): başlık sırta sığsın; kalın kitapta iki-üç satıra bölünebilir,
+    // yazar sığmıyorsa hiç yazılmaz (yarım kesik yazı yerine)
+    const title = String(b.title).trim();
+    const words = title.split(/\s+/).length;
+    const maxLines = Math.min(words, t > 0.34 ? 3 : t > 0.19 ? 2 : 1);
+    const H = hf * 0.74;
+    const name = shortAuthor(b.author);
+    let pick = null;
+    for (const withAuthor of name ? [true, false] : [false]) {
+      const afs = withAuthor ? Math.min(t * 0.26, H * 0.36 / (name.length * 0.76)) : 0;
+      if (withAuthor && afs < 0.05) continue;
+      for (let lines = 1; lines <= maxLines; lines += 1) {
+        const fs = Math.min(t * 0.44 / lines, H * (withAuthor ? 0.62 : 1) / (longestLine(title, lines) * 0.64));
+        const c = { fs, afs, lines, author: withAuthor ? name : '' };
+        if (fs >= 0.072) { pick = c; break; }
+        if (!pick || fs > pick.fs + 0.004) pick = c;
+      }
+      if (pick && pick.fs >= 0.072) break;
+    }
+    const { fs, afs, lines, author } = pick;
+    return { t: t.toFixed(3), hf: hf.toFixed(2), hue: n % 360, deco: (n >> 5) % 3, fs: fs.toFixed(4), afs: afs.toFixed(4), lines, author };
+  }
+
+  function longestLine(title, lines) {
+    if (lines <= 1) return title.length;
+    const target = title.length / lines;
+    const out = [];
+    let cur = '';
+    for (const w of title.split(/\s+/)) {
+      if (cur && cur.length + 1 + w.length > target * 1.15 && out.length < lines - 1) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+    }
+    out.push(cur);
+    return Math.max(...out.map((x) => x.length));
+  }
+
+  function shortAuthor(a) {
+    const parts = String(a || '').split(',')[0].trim().split(/\s+/);
+    return parts[parts.length - 1] || '';
+  }
+
   function shelfSlot(b) {
     const pct = Core.progressOf(b);
-    const sig = [coverSig(b), b.finished, b.currentPage, b.pageCount].join('|');
+    const sig = [coverSig(b), b.finished, b.currentPage, b.pageCount, b.title, b.author].join('|');
     const cached = shelfCache.get(b.id);
     if (cached && cached.sig === sig) return cached.el;
 
     const status = Core.shelfStatus(b);
+    const look = spineLook(b);
     const label = status === 'read' ? 'okundu' : status === 'ongoing' ? `devam ediyor, yüzde ${pct} okundu` : 'okunmadı';
+    const pagesText = b.pageCount > 0 ? `, ${b.pageCount} sayfa` : '';
     const bookBtn = h('button', {
-      type: 'button', class: 'shelf-book', 'data-id': b.id,
-      title: b.title + (b.author ? ' — ' + b.author : ''),
-      'aria-label': `${b.title}${b.author ? ', ' + b.author : ''}, ${label}. Ayrıntılar için dokun; okumak için berjere sürükle.`,
+      type: 'button', class: `shelf-book spine deco-${look.deco} is-${status}${look.lines > 1 ? ' is-2line' : ''}`, 'data-id': b.id,
+      style: `--t:${look.t};--hf:${look.hf};--h:${look.hue};--fs:${look.fs};--afs:${look.afs}`,
+      title: b.title + (b.author ? ' — ' + b.author : '') + (b.pageCount > 0 ? ` (${b.pageCount} sayfa)` : ''),
+      'aria-label': `${b.title}${b.author ? ', ' + b.author : ''}${pagesText}, ${label}. Ayrıntılar için dokun; okumak için basılı tutup berjere sürükle.`,
       onclick: () => openBook(b.id),
     },
-    coverEl(b),
-    b.finished ? h('span', { class: 'ribbon', title: 'Okundu' }, icon('check')) : null,
-    status === 'ongoing' && pct > 0 ? h('span', { class: 'pct-chip' }, `%${pct}`) : null,
-    status === 'ongoing' && pct > 0 ? h('span', { class: 'mini-progress' }, h('span', { style: `width:${pct}%` })) : null);
+    coverEl(b, 'spine-cover'),
+    h('span', { class: 'spine-text', 'aria-hidden': 'true' },
+      h('span', { class: 'spine-title' }, b.title),
+      look.author ? h('span', { class: 'spine-author' }, look.author) : null),
+    status === 'read' ? h('span', { class: 'spine-mark is-read', 'aria-hidden': 'true' }, icon('check')) : null,
+    status === 'ongoing' ? h('span', { class: 'spine-mark is-ongoing', 'aria-hidden': 'true' }) : null,
+    status === 'ongoing' && pct > 0 ? h('span', { class: 'spine-progress', 'aria-hidden': 'true' }, h('span', { style: `height:${pct}%` })) : null);
 
-    const STATUS_TEXT = { read: 'Okundu', ongoing: 'Devam ediyor', unread: 'Okunmadı' };
-    const toggle = h('button', {
-      type: 'button',
-      class: 'shelf-label is-' + status,
-      'aria-pressed': b.finished ? 'true' : 'false',
-      title: b.finished ? 'Okunmadı olarak işaretle' : 'Okundu olarak işaretle',
-      'aria-label': `${b.title}: ${STATUS_TEXT[status].toLocaleLowerCase('tr')}. ${b.finished ? 'Okunmadı' : 'Okundu'} yapmak için dokun`,
-      onclick: () => toggleRead(b.id),
-    }, status === 'read' ? icon('check') : null, STATUS_TEXT[status]);
-
-    const el = h('div', { class: 'shelf-slot', 'data-id': b.id }, bookBtn, toggle);
+    const el = h('div', { class: 'shelf-slot', 'data-id': b.id }, bookBtn);
     shelfCache.set(b.id, { sig, el });
     return el;
+  }
+
+  /** Raftan alınan kitap: sırtı görünürken önüne döner, kalınlığı yandan görünür. */
+  function bookGhost(item) {
+    const r = item.getBoundingClientRect();
+    const H = r.height, W = Math.round(H * 2 / 3), D = r.width;
+    const front = item.querySelector('.cover').cloneNode(true);
+    front.classList.remove('spine-cover');
+    const spine = item.cloneNode(true);
+    spine.removeAttribute('id');
+    spine.className = item.className.replace(/\bis-(lifted|pressing)\b/g, '') + ' b3-spine';
+    for (const x of spine.querySelectorAll('.spine-mark, .spine-progress')) x.remove();
+    const el = h('div', { class: 'book3d-wrap', style: `--bw:${W}px;--bh:${H}px;--bd:${D}px` },
+      h('div', { class: 'book3d' },
+        h('div', { class: 'b3-face b3-front' }, front),
+        spine,
+        h('div', { class: 'b3-face b3-pages b3-right' }),
+        h('div', { class: 'b3-face b3-pages b3-top' }),
+        h('div', { class: 'b3-face b3-pages b3-bottom' })));
+    return { el, rect: { left: r.left + r.width / 2 - W / 2, top: r.top, width: W, height: H } };
   }
 
   function renderShelf() {
@@ -483,8 +545,7 @@
     if (shelfFilter === 'all') {
       slots.push(h('div', { class: 'shelf-slot shelf-slot-add' },
         h('button', { type: 'button', class: 'add-book-btn', onclick: () => openSearch({ target: 'shelf' }) },
-          icon('plus'), h('span', {}, 'Kitap ekle')),
-        h('span', { class: 'shelf-label is-ghost' }, ' ')));
+          icon('plus'), h('span', {}, 'Kitap ekle'))));
     }
     const grid = $('#shelfGrid');
     grid.replaceChildren(...slots);
@@ -498,7 +559,7 @@
         ongoing: 'Yarım bıraktığın kitap yok. Berjerdeki kitap Ana Sayfa\'da.',
         unread: 'Hiç başlanmamış kitap kalmadı. Harika!',
       }[shelfFilter];
-    } else hint = 'İpucu: Yarım kalan kitaplar "Devam ediyor" olarak görünür. Etikete dokunarak kitabı okundu / okunmadı olarak işaretleyebilirsin.';
+    } else hint = 'İpucu: Kitapların kalınlığı sayfa sayısını gösterir. Yeşil işaret okunanları, sarı kurdele yarım kalanları gösterir. Bir kitaba dokunup okundu / okunmadı yapabilir, basılı tutup berjere sürükleyebilirsin.';
     $('#shelfHint').textContent = hint;
 
     setCover($('#dockSeatBook'), current);
@@ -1635,9 +1696,10 @@
     Drag.createDrag({
       container: $('#shelfGrid'),
       itemSelector: '.shelf-book',
+      makeGhost: bookGhost,
       getZones: () => [$('#dropChair')],
       // telefonda berjer şeridi listenin üstünde sabit durur; kaydırma bölgesi onun altından başlar
-      getScrollInsetTop: () => (window.innerWidth < 960 ? Math.max(0, $('#armchairDock').getBoundingClientRect().bottom - $('#view-bookshelf .view-scroll').getBoundingClientRect().top) : 0),
+      getScrollInsetTop: () => Math.max(0, $('#armchairDock').getBoundingClientRect().bottom - $('#view-bookshelf .view-scroll').getBoundingClientRect().top),
       onDrop: (id) => startReading(id),
     });
 
